@@ -42,7 +42,12 @@ export class RoundNotFoundError extends Error {
 
 export type OnRoundCancelled = (roundId: string) => void | Promise<void>;
 export type OnRoundVoidEmpty = (roundId: string) => void | Promise<void>;
-export type OnCartelaTaken = (roundId: string, cartelaNumbers: number[], playerCount: number, excludePlayerId?: string) => void | Promise<void>;
+export type OnCartelaTaken = (
+  roundId: string,
+  cartelaNumbers: number[],
+  playerCount: number,
+  excludePlayerId?: string,
+) => void | Promise<void>;
 export type OnCartelaReserved = (roundId: string, cartelaNumbers: number[]) => void | Promise<void>;
 export type OnCartelaUnreserved = (roundId: string, cartelaNumbers: number[]) => void | Promise<void>;
 
@@ -135,11 +140,7 @@ export const GameRoundService = {
    * Only checks balance — NO deduction here.
    * Payment is collected in bulk when the round starts via collectRoundPayments().
    */
-  async joinBatch(
-    roundId: string,
-    playerId: string,
-    cartelaNumbers: number[],
-  ): Promise<void> {
+  async joinBatch(roundId: string, playerId: string, cartelaNumbers: number[]): Promise<void> {
     if (cartelaNumbers.length === 0) return;
 
     const maxCartelasRow = await prisma.config.findUnique({ where: { key: 'max_cartelas_per_player' } });
@@ -147,74 +148,79 @@ export const GameRoundService = {
     const maxAllowed = Number.isFinite(rawMax) && rawMax >= 1 ? rawMax : 2;
 
     try {
-      await prisma.$transaction(async (tx) => {
-        const round = await tx.gameRound.findUnique({
-          where: { id: roundId },
-          select: { id: true, status: true, stake: true, commission_pct: true },
-        });
+      await prisma.$transaction(
+        async (tx) => {
+          const round = await tx.gameRound.findUnique({
+            where: { id: roundId },
+            select: { id: true, status: true, stake: true, commission_pct: true },
+          });
 
-        if (!round) throw new RoundNotFoundError(roundId);
-        if (round.status !== GameStatus.pending) {
-          throw new RoundNotPendingError(roundId, round.status);
-        }
+          if (!round) throw new RoundNotFoundError(roundId);
+          if (round.status !== GameStatus.pending) {
+            throw new RoundNotPendingError(roundId, round.status);
+          }
 
-        const player = await tx.player.findUnique({ where: { id: playerId } });
-        if (!player) throw new Error(`Player ${playerId} not found`);
-        if (player.is_suspended) throw new PlayerSuspendedError(playerId);
+          const player = await tx.player.findUnique({ where: { id: playerId } });
+          if (!player) throw new Error(`Player ${playerId} not found`);
+          if (player.is_suspended) throw new PlayerSuspendedError(playerId);
 
-        // Check cartela availability
-        const existingEntries = await tx.roundEntry.findMany({
-          where: { round_id: roundId, cartela_number: { in: cartelaNumbers } },
-          select: { cartela_number: true, player_id: true },
-        });
-        const alreadyOwned = new Set(
-          existingEntries.filter(e => e.player_id === playerId).map(e => e.cartela_number)
-        );
-        const takenByOthers = existingEntries.filter(e => e.player_id !== playerId);
-        if (takenByOthers.length > 0) {
-          throw new CartelaTakenError(roundId, takenByOthers[0]!.cartela_number);
-        }
-        const newCartelaNumbers = cartelaNumbers.filter(n => !alreadyOwned.has(n));
-        if (newCartelaNumbers.length === 0) return;
+          // Check cartela availability
+          const existingEntries = await tx.roundEntry.findMany({
+            where: { round_id: roundId, cartela_number: { in: cartelaNumbers } },
+            select: { cartela_number: true, player_id: true },
+          });
+          const alreadyOwned = new Set(
+            existingEntries.filter((e) => e.player_id === playerId).map((e) => e.cartela_number),
+          );
+          const takenByOthers = existingEntries.filter((e) => e.player_id !== playerId);
+          if (takenByOthers.length > 0) {
+            throw new CartelaTakenError(roundId, takenByOthers[0]!.cartela_number);
+          }
+          const newCartelaNumbers = cartelaNumbers.filter((n) => !alreadyOwned.has(n));
+          if (newCartelaNumbers.length === 0) return;
 
-        // Enforce per-player cartela limit
-        const currentCount = await tx.roundEntry.count({
-          where: { round_id: roundId, player_id: playerId, is_watching: false },
-        });
-        if (currentCount + newCartelaNumbers.length > maxAllowed) {
-          throw Object.assign(new Error(`You can only select up to ${maxAllowed} cartela(s) per round`), { code: 'MAX_CARTELA_LIMIT' });
-        }
+          // Enforce per-player cartela limit
+          const currentCount = await tx.roundEntry.count({
+            where: { round_id: roundId, player_id: playerId, is_watching: false },
+          });
+          if (currentCount + newCartelaNumbers.length > maxAllowed) {
+            throw Object.assign(new Error(`You can only select up to ${maxAllowed} cartela(s) per round`), {
+              code: 'MAX_CARTELA_LIMIT',
+            });
+          }
 
-        // Balance check only — NO deduction
-        const stake = Number(round.stake);
-        const totalNeeded = stake * (currentCount + newCartelaNumbers.length);
-        const allWallets = await tx.wallet.findMany({
-          where: { player_id: playerId, type: { in: ['play', 'main'] as any } },
-          select: { id: true, type: true, balance: true },
-        });
-        const totalBalance = allWallets.reduce((s, w) => s + Number(w.balance), 0);
-        if (totalBalance < totalNeeded) {
-          const { InsufficientFundsError } = await import('./wallet.service.js');
-          throw new InsufficientFundsError('', totalBalance, totalNeeded);
-        }
+          // Balance check only — NO deduction
+          const stake = Number(round.stake);
+          const totalNeeded = stake * (currentCount + newCartelaNumbers.length);
+          const allWallets = await tx.wallet.findMany({
+            where: { player_id: playerId, type: { in: ['play', 'main'] as any } },
+            select: { id: true, type: true, balance: true },
+          });
+          const totalBalance = allWallets.reduce((s, w) => s + Number(w.balance), 0);
+          if (totalBalance < totalNeeded) {
+            const { InsufficientFundsError } = await import('./wallet.service.js');
+            throw new InsufficientFundsError('', totalBalance, totalNeeded);
+          }
 
-        // Insert entries
-        await tx.roundEntry.createMany({
-          data: newCartelaNumbers.map((cartelaNumber) => ({
-            round_id: roundId,
-            player_id: playerId,
-            cartela_number: cartelaNumber,
-            is_watching: false,
-          })),
-        });
+          // Insert entries
+          await tx.roundEntry.createMany({
+            data: newCartelaNumbers.map((cartelaNumber) => ({
+              round_id: roundId,
+              player_id: playerId,
+              cartela_number: cartelaNumber,
+              is_watching: false,
+            })),
+          });
 
-        // Update derash preview
-        const entryCount = await tx.roundEntry.count({
-          where: { round_id: roundId, is_watching: false },
-        });
-        const newDerash = entryCount * stake * (1 - round.commission_pct / 100);
-        await tx.gameRound.update({ where: { id: roundId }, data: { derash: newDerash } });
-      }, { timeout: 15000 });
+          // Update derash preview
+          const entryCount = await tx.roundEntry.count({
+            where: { round_id: roundId, is_watching: false },
+          });
+          const newDerash = entryCount * stake * (1 - round.commission_pct / 100);
+          await tx.gameRound.update({ where: { id: roundId }, data: { derash: newDerash } });
+        },
+        { timeout: 15000 },
+      );
     } catch (err: unknown) {
       const e = err as { code?: string };
       if (e.code === 'P2002') throw new CartelaTakenError(roundId, cartelaNumbers[0]!);
@@ -242,63 +248,63 @@ export const GameRoundService = {
   ): Promise<void> {
     void walletType; // kept for API compatibility
     try {
-    await prisma.$transaction(async (tx) => {
-      // 1. Fetch the round
-      const round = await tx.gameRound.findUnique({
-        where: { id: roundId },
-        select: { id: true, status: true, stake: true, commission_pct: true },
+      await prisma.$transaction(async (tx) => {
+        // 1. Fetch the round
+        const round = await tx.gameRound.findUnique({
+          where: { id: roundId },
+          select: { id: true, status: true, stake: true, commission_pct: true },
+        });
+
+        if (!round) throw new RoundNotFoundError(roundId);
+        if (round.status !== GameStatus.pending) {
+          throw new RoundNotPendingError(roundId, round.status);
+        }
+
+        // 2. Check player suspension
+        const player = await tx.player.findUnique({ where: { id: playerId } });
+        if (!player) throw new Error(`Player ${playerId} not found`);
+        if (player.is_suspended) throw new PlayerSuspendedError(playerId);
+
+        // 3. Check cartela availability (not taken by others)
+        const existing = await tx.roundEntry.findUnique({
+          where: { round_id_cartela_number: { round_id: roundId, cartela_number: cartelaNumber } },
+        });
+        if (existing) throw new CartelaTakenError(roundId, cartelaNumber);
+
+        const stake = Number(round.stake);
+        const commissionPct = round.commission_pct;
+
+        // Balance check only — NO deduction (payment collected at round start)
+        const allWallets = await tx.wallet.findMany({
+          where: { player_id: playerId, type: { in: ['play', 'main'] as any } },
+          select: { id: true, type: true, balance: true },
+        });
+        const totalBalance = allWallets.reduce((s, w) => s + Number(w.balance), 0);
+        if (totalBalance < stake) {
+          const { InsufficientFundsError } = await import('./wallet.service.js');
+          throw new InsufficientFundsError('', totalBalance, stake);
+        }
+
+        // Insert RoundEntry
+        await tx.roundEntry.create({
+          data: {
+            round_id: roundId,
+            player_id: playerId,
+            cartela_number: cartelaNumber,
+            is_watching: false,
+          },
+        });
+
+        // Recalculate and update derash (preview)
+        const entryCount = await tx.roundEntry.count({
+          where: { round_id: roundId, is_watching: false },
+        });
+        const newDerash = entryCount * stake * (1 - commissionPct / 100);
+        await tx.gameRound.update({
+          where: { id: roundId },
+          data: { derash: newDerash },
+        });
       });
-
-      if (!round) throw new RoundNotFoundError(roundId);
-      if (round.status !== GameStatus.pending) {
-        throw new RoundNotPendingError(roundId, round.status);
-      }
-
-      // 2. Check player suspension
-      const player = await tx.player.findUnique({ where: { id: playerId } });
-      if (!player) throw new Error(`Player ${playerId} not found`);
-      if (player.is_suspended) throw new PlayerSuspendedError(playerId);
-
-      // 3. Check cartela availability (not taken by others)
-      const existing = await tx.roundEntry.findUnique({
-        where: { round_id_cartela_number: { round_id: roundId, cartela_number: cartelaNumber } },
-      });
-      if (existing) throw new CartelaTakenError(roundId, cartelaNumber);
-
-      const stake = Number(round.stake);
-      const commissionPct = round.commission_pct;
-
-      // Balance check only — NO deduction (payment collected at round start)
-      const allWallets = await tx.wallet.findMany({
-        where: { player_id: playerId, type: { in: ['play', 'main'] as any } },
-        select: { id: true, type: true, balance: true },
-      });
-      const totalBalance = allWallets.reduce((s, w) => s + Number(w.balance), 0);
-      if (totalBalance < stake) {
-        const { InsufficientFundsError } = await import('./wallet.service.js');
-        throw new InsufficientFundsError('', totalBalance, stake);
-      }
-
-      // Insert RoundEntry
-      await tx.roundEntry.create({
-        data: {
-          round_id: roundId,
-          player_id: playerId,
-          cartela_number: cartelaNumber,
-          is_watching: false,
-        },
-      });
-
-      // Recalculate and update derash (preview)
-      const entryCount = await tx.roundEntry.count({
-        where: { round_id: roundId, is_watching: false },
-      });
-      const newDerash = entryCount * stake * (1 - commissionPct / 100);
-      await tx.gameRound.update({
-        where: { id: roundId },
-        data: { derash: newDerash },
-      });
-    });
     } catch (err: unknown) {
       const e = err as { code?: string };
       if (e.code === 'P2002') throw new CartelaTakenError(roundId, cartelaNumber);
@@ -338,7 +344,10 @@ export const GameRoundService = {
     const finalEntryCount = await prisma.roundEntry.count({ where: { round_id: roundId, is_watching: false } });
 
     if (finalEntryCount === 0) {
-      await prisma.gameRound.update({ where: { id: roundId }, data: { status: GameStatus.void, ended_at: new Date() } });
+      await prisma.gameRound.update({
+        where: { id: roundId },
+        data: { status: GameStatus.void, ended_at: new Date() },
+      });
       if (GameRoundService._onRoundVoidEmpty) await GameRoundService._onRoundVoidEmpty(roundId);
       return;
     }
@@ -356,17 +365,21 @@ export const GameRoundService = {
     // Players who can't pay are removed from the round before NCE starts
     const paymentsStartedAt = Date.now();
     console.log(`[GameRound] Round ${roundId} active (${finalEntryCount} entries) — collecting payments…`);
-    void GameRoundService.collectRoundPayments(roundId).then(() => {
-      console.log(`[GameRound] Payments collected for round ${roundId} in ${Date.now() - paymentsStartedAt}ms — starting NCE`);
-      // Kick off number calling after payments are collected
-      nce.start(roundId).catch((err) => {
-        console.error(`[GameRoundService] Failed to start NCE for round ${roundId}:`, err);
+    void GameRoundService.collectRoundPayments(roundId)
+      .then(() => {
+        console.log(
+          `[GameRound] Payments collected for round ${roundId} in ${Date.now() - paymentsStartedAt}ms — starting NCE`,
+        );
+        // Kick off number calling after payments are collected
+        nce.start(roundId).catch((err) => {
+          console.error(`[GameRoundService] Failed to start NCE for round ${roundId}:`, err);
+        });
+      })
+      .catch((err) => {
+        console.error(`[GameRoundService] collectRoundPayments failed for ${roundId}:`, err);
+        // Start anyway so round doesn't get stuck
+        nce.start(roundId).catch(() => {});
       });
-    }).catch((err) => {
-      console.error(`[GameRoundService] collectRoundPayments failed for ${roundId}:`, err);
-      // Start anyway so round doesn't get stuck
-      nce.start(roundId).catch(() => {});
-    });
   },
 
   /**
@@ -414,8 +427,8 @@ export const GameRoundService = {
             where: { player_id: playerId, type: { in: ['play', 'main'] as any } },
             select: { id: true, type: true, balance: true },
           });
-          const playWallet = wallets.find(w => w.type === 'play');
-          const mainWallet = wallets.find(w => w.type === 'main');
+          const playWallet = wallets.find((w) => w.type === 'play');
+          const mainWallet = wallets.find((w) => w.type === 'main');
           const playBalance = Number(playWallet?.balance ?? 0);
           const mainBalance = Number(mainWallet?.balance ?? 0);
 
@@ -436,11 +449,15 @@ export const GameRoundService = {
 
           if (playDebit > 0 && playWallet) {
             await tx.wallet.update({ where: { id: playWallet.id }, data: { balance: { decrement: playDebit } } });
-            await tx.transaction.create({ data: { wallet_id: playWallet.id, type: TxType.game_entry, amount: playDebit, reference_id: roundId } });
+            await tx.transaction.create({
+              data: { wallet_id: playWallet.id, type: TxType.game_entry, amount: playDebit, reference_id: roundId },
+            });
           }
           if (mainDebit > 0 && mainWallet) {
             await tx.wallet.update({ where: { id: mainWallet.id }, data: { balance: { decrement: mainDebit } } });
-            await tx.transaction.create({ data: { wallet_id: mainWallet.id, type: TxType.game_entry, amount: mainDebit, reference_id: roundId } });
+            await tx.transaction.create({
+              data: { wallet_id: mainWallet.id, type: TxType.game_entry, amount: mainDebit, reference_id: roundId },
+            });
           }
         });
       } catch (err) {
@@ -451,7 +468,9 @@ export const GameRoundService = {
     }
 
     if (removedPlayers.length > 0) {
-      console.log(`[GameRoundService] Removed ${removedPlayers.length} players from round ${roundId} due to insufficient balance`);
+      console.log(
+        `[GameRoundService] Removed ${removedPlayers.length} players from round ${roundId} due to insufficient balance`,
+      );
       // Recalculate derash after removals
       const remaining = await prisma.roundEntry.count({ where: { round_id: roundId, is_watching: false } });
       const newDerash = Math.floor(remaining * stake * (1 - round.commission_pct / 100));

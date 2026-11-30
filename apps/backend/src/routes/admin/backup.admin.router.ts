@@ -33,48 +33,41 @@ router.get('/', async (_req, res) => {
 
     // Tables that can be large — fetched in chunks
     const chunkedTables: Array<{ key: string; fetcher: (skip: number, take: number) => Promise<any[]> }> = [
-      { key: 'transactions',    fetcher: (s, t) => prisma.transaction.findMany({ skip: s, take: t }) },
-      { key: 'roundEntries',    fetcher: (s, t) => prisma.roundEntry.findMany({ skip: s, take: t }) },
-      { key: 'calledNumbers',   fetcher: (s, t) => prisma.calledNumber.findMany({ skip: s, take: t }) },
-      { key: 'gameRounds',      fetcher: (s, t) => prisma.gameRound.findMany({ skip: s, take: t }) },
-      { key: 'roundWinners',    fetcher: (s, t) => prisma.roundWinner.findMany({ skip: s, take: t }) },
-      { key: 'crashRounds',     fetcher: (s, t) => prisma.crashRound.findMany({ skip: s, take: t }) },
-      { key: 'crashBets',       fetcher: (s, t) => prisma.crashBet.findMany({ skip: s, take: t }) },
-      { key: 'slotSpins',       fetcher: (s, t) => prisma.slotSpin.findMany({ skip: s, take: t }) },
-      { key: 'kenoRounds',      fetcher: (s, t) => prisma.kenoRound.findMany({ skip: s, take: t }) },
-      { key: 'kenoBets',        fetcher: (s, t) => prisma.kenoBet.findMany({ skip: s, take: t }) },
-      { key: 'plinkoBets',      fetcher: (s, t) => prisma.plinkoBet.findMany({ skip: s, take: t }) },
-      { key: 'royalDropBets',   fetcher: (s, t) => prisma.royalDropBet.findMany({ skip: s, take: t }) },
-      { key: 'gregmornSessions',    fetcher: (s, t) => prisma.gregmornSession.findMany({ skip: s, take: t }) },
-      { key: 'gregmornTransactions',fetcher: (s, t) => prisma.gregmornTransaction.findMany({ skip: s, take: t }) },
-      { key: 'promotionLogs',   fetcher: (s, t) => prisma.promotionLog.findMany({ skip: s, take: t }) },
+      { key: 'transactions', fetcher: (s, t) => prisma.transaction.findMany({ skip: s, take: t }) },
+      { key: 'roundEntries', fetcher: (s, t) => prisma.roundEntry.findMany({ skip: s, take: t }) },
+      { key: 'calledNumbers', fetcher: (s, t) => prisma.calledNumber.findMany({ skip: s, take: t }) },
+      { key: 'gameRounds', fetcher: (s, t) => prisma.gameRound.findMany({ skip: s, take: t }) },
+      { key: 'roundWinners', fetcher: (s, t) => prisma.roundWinner.findMany({ skip: s, take: t }) },
+      { key: 'gregmornSessions', fetcher: (s, t) => prisma.gregmornSession.findMany({ skip: s, take: t }) },
+      { key: 'gregmornTransactions', fetcher: (s, t) => prisma.gregmornTransaction.findMany({ skip: s, take: t }) },
+      { key: 'promotionLogs', fetcher: (s, t) => prisma.promotionLog.findMany({ skip: s, take: t }) },
       { key: 'depositAttempts', fetcher: (s, t) => prisma.depositAttempt.findMany({ skip: s, take: t }) },
     ];
 
     // Tables that are small — fetched all at once
     const smallTables: Array<{ key: string; data: Promise<any[]> }> = [
-      { key: 'players',                    data: prisma.player.findMany() },
-      { key: 'wallets',                    data: prisma.wallet.findMany() },
-      { key: 'cartelaDefinitions',         data: prisma.cartelaDefinition.findMany() },
-      { key: 'admins',                     data: prisma.admin.findMany() },
-      { key: 'config',                     data: prisma.config.findMany() },
-      { key: 'pendingDeposits',            data: prisma.pendingDeposit.findMany() },
-      { key: 'agents',                     data: prisma.agent.findMany() },
-      { key: 'agentCommissions',           data: prisma.agentCommission.findMany() },
+      { key: 'players', data: prisma.player.findMany() },
+      { key: 'wallets', data: prisma.wallet.findMany() },
+      { key: 'cartelaDefinitions', data: prisma.cartelaDefinition.findMany() },
+      { key: 'admins', data: prisma.admin.findMany() },
+      { key: 'config', data: prisma.config.findMany() },
+      { key: 'pendingDeposits', data: prisma.pendingDeposit.findMany() },
+      { key: 'agents', data: prisma.agent.findMany() },
+      { key: 'agentCommissions', data: prisma.agentCommission.findMany() },
       { key: 'agentCommissionWithdrawals', data: prisma.agentCommissionWithdrawal.findMany() },
-      { key: 'cartelaReservations',        data: prisma.cartelaReservation.findMany() },
-      { key: 'pendingWithdrawals',         data: prisma.pendingWithdrawal.findMany() },
-      { key: 'depositAccounts',            data: prisma.depositAccount.findMany() },
-      { key: 'broadcastTargets',           data: prisma.broadcastTarget.findMany() },
-      { key: 'promotions',                 data: prisma.promotion.findMany() },
-      { key: 'promotionSchedules',         data: prisma.promotionSchedule.findMany() },
-      { key: 'promotionBonusDistributions',data: prisma.promotionBonusDistribution.findMany() },
-      { key: 'cashiers',                   data: prisma.cashier.findMany() },
-      { key: 'systemSettings',             data: prisma.systemSetting.findMany() },
+      { key: 'cartelaReservations', data: prisma.cartelaReservation.findMany() },
+      { key: 'pendingWithdrawals', data: prisma.pendingWithdrawal.findMany() },
+      { key: 'depositAccounts', data: prisma.depositAccount.findMany() },
+      { key: 'broadcastTargets', data: prisma.broadcastTarget.findMany() },
+      { key: 'promotions', data: prisma.promotion.findMany() },
+      { key: 'promotionSchedules', data: prisma.promotionSchedule.findMany() },
+      { key: 'promotionBonusDistributions', data: prisma.promotionBonusDistribution.findMany() },
+      { key: 'cashiers', data: prisma.cashier.findMany() },
+      { key: 'systemSettings', data: prisma.systemSetting.findMany() },
     ];
 
     // Write small tables first (all parallel)
-    const smallResults = await Promise.all(smallTables.map(t => t.data));
+    const smallResults = await Promise.all(smallTables.map((t) => t.data));
     for (let i = 0; i < smallTables.length; i++) {
       const row = smallResults[i] ?? [];
       res.write(`,\n"${smallTables[i]!.key}": ${JSON.stringify(row)}`);

@@ -21,10 +21,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
   const where = search
     ? {
         ...mockWhere,
-        OR: [
-          { username: { contains: search, mode: 'insensitive' as const } },
-          { phone: { contains: search } },
-        ],
+        OR: [{ username: { contains: search, mode: 'insensitive' as const } }, { phone: { contains: search } }],
       }
     : { ...mockWhere };
 
@@ -56,7 +53,9 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
   }));
 
   if (sortBy === 'balance') {
-    mapped.sort((a, b) => (b.main_wallet_balance + b.play_wallet_balance) - (a.main_wallet_balance + a.play_wallet_balance));
+    mapped.sort(
+      (a, b) => b.main_wallet_balance + b.play_wallet_balance - (a.main_wallet_balance + a.play_wallet_balance),
+    );
   }
 
   const items = mapped.slice((page - 1) * pageSize, page * pageSize);
@@ -159,10 +158,12 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
 router.patch('/:id/suspend', async (req: Request, res: Response): Promise<void> => {
   const id = req.params['id'] as string;
 
-  const player = await prisma.player.update({
-    where: { id },
-    data: { is_suspended: true },
-  }).catch(() => null);
+  const player = await prisma.player
+    .update({
+      where: { id },
+      data: { is_suspended: true },
+    })
+    .catch(() => null);
 
   if (!player) {
     res.status(404).json({ error: 'NOT_FOUND', message: 'Player not found' });
@@ -176,10 +177,12 @@ router.patch('/:id/suspend', async (req: Request, res: Response): Promise<void> 
 router.patch('/:id/restore', async (req: Request, res: Response): Promise<void> => {
   const id = req.params['id'] as string;
 
-  const player = await prisma.player.update({
-    where: { id },
-    data: { is_suspended: false },
-  }).catch(() => null);
+  const player = await prisma.player
+    .update({
+      where: { id },
+      data: { is_suspended: false },
+    })
+    .catch(() => null);
 
   if (!player) {
     res.status(404).json({ error: 'NOT_FOUND', message: 'Player not found' });
@@ -216,7 +219,15 @@ router.delete('/:id/transactions/:txId', async (req: Request, res: Response): Pr
       const refId = transaction.reference_id;
 
       // 2. Determine reversal: credit types need a debit back, debit types need a credit back
-      const creditTypes: TxType[] = [TxType.game_win, TxType.admin_credit, TxType.deposit, TxType.bonus, TxType.refund, TxType.referral_commission, TxType.ext_game_win];
+      const creditTypes: TxType[] = [
+        TxType.game_win,
+        TxType.admin_credit,
+        TxType.deposit,
+        TxType.bonus,
+        TxType.refund,
+        TxType.referral_commission,
+        TxType.ext_game_win,
+      ];
       const debitTypes: TxType[] = [TxType.game_entry, TxType.admin_debit, TxType.withdrawal, TxType.ext_game_bet];
       const txType = transaction.type as TxType;
 
@@ -227,7 +238,9 @@ router.delete('/:id/transactions/:txId', async (req: Request, res: Response): Pr
         const currentBalance = Number(wallet.balance);
         if (currentBalance < amount) {
           throw Object.assign(
-            new Error(`Cannot reverse: player only has ${currentBalance.toFixed(2)} ETB but transaction was for ${amount.toFixed(2)} ETB`),
+            new Error(
+              `Cannot reverse: player only has ${currentBalance.toFixed(2)} ETB but transaction was for ${amount.toFixed(2)} ETB`,
+            ),
             { code: 'INSUFFICIENT_BALANCE' },
           );
         }
@@ -308,7 +321,9 @@ router.post('/:id/credit', async (req: Request, res: Response): Promise<void> =>
   // Cap manual adjustments to prevent runaway credits from a compromised admin account
   const MAX_ADMIN_ADJUSTMENT = 100_000; // 100,000 ETB
   if (Math.abs(amount) > MAX_ADMIN_ADJUSTMENT) {
-    res.status(400).json({ error: 'BAD_REQUEST', message: `Adjustment amount cannot exceed ${MAX_ADMIN_ADJUSTMENT} ETB` });
+    res
+      .status(400)
+      .json({ error: 'BAD_REQUEST', message: `Adjustment amount cannot exceed ${MAX_ADMIN_ADJUSTMENT} ETB` });
     return;
   }
 
@@ -330,6 +345,65 @@ router.post('/:id/credit', async (req: Request, res: Response): Promise<void> =>
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Adjustment failed';
     res.status(422).json({ error: 'ADJUSTMENT_FAILED', message: msg });
+  }
+});
+
+// DELETE /api/admin/players — bulk delete all players (optionally only mock players)
+router.delete('/', async (req: Request, res: Response): Promise<void> => {
+  const mockFilter = req.query['mock'] as string | undefined;
+  const where = mockFilter === 'true' ? { is_mock: true } : mockFilter === 'false' ? { is_mock: false } : {};
+
+  try {
+    const players = await prisma.player.findMany({ where, select: { id: true } });
+    const ids = players.map((p) => p.id);
+    if (!ids.length) {
+      res.json({ success: true, deleted: 0 });
+      return;
+    }
+
+    const inIds = { player_id: { in: ids } };
+
+    await prisma.$transaction(async (tx) => {
+      // Null the self-referencing FK (referrals)
+      await tx.player.updateMany({ where: { referrer_id: { in: ids } }, data: { referrer_id: null } });
+
+      // Clear round-winner links (nullable FK on GameRound)
+      await tx.gameRound.updateMany({
+        where: { winner_player_id: { in: ids } },
+        data: { winner_player_id: null, winner_cartela_number: null },
+      });
+
+      // Delete player-scoped rows with required FKs to players
+      await tx.roundEntry.deleteMany({ where: inIds });
+      await tx.roundWinner.deleteMany({ where: inIds });
+      await tx.roundBonusWinner.deleteMany({ where: inIds });
+      await tx.cartelaReservation.deleteMany({ where: inIds });
+      await tx.agentCommission.deleteMany({ where: inIds });
+      await tx.asTechSession.deleteMany({ where: inIds });
+      await tx.asTechTransaction.deleteMany({ where: inIds });
+      await tx.pendingWithdrawal.deleteMany({ where: inIds });
+
+      // Transactions cascade off wallets, so delete them before the wallets
+      const wallets = await tx.wallet.findMany({ where: inIds, select: { id: true } });
+      const walletIds = wallets.map((w) => w.id);
+      if (walletIds.length) {
+        await tx.transaction.deleteMany({ where: { wallet_id: { in: walletIds } } });
+        await tx.wallet.deleteMany({ where: { id: { in: walletIds } } });
+      }
+
+      // Nullable-FK rows: release the players instead of deleting them
+      await tx.pendingDeposit.updateMany({ where: { player_id: { in: ids } }, data: { player_id: null } });
+      await tx.depositAttempt.updateMany({ where: { player_id: { in: ids } }, data: { player_id: null } });
+
+      await tx.promotionBonusDistribution.deleteMany({ where: inIds });
+      await tx.player.deleteMany({ where: { id: { in: ids } } });
+    });
+
+    res.json({ success: true, deleted: ids.length });
+  } catch (err) {
+    const e = err as Error;
+    console.error('[Admin] Delete all players error:', err);
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: e.message ?? 'Failed to delete players' });
   }
 });
 

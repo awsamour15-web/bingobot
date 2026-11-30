@@ -6,12 +6,7 @@
 import { Router, type Request, type Response, type Router as RouterType } from 'express';
 import prisma from '../lib/prisma.js';
 import { jwtAuthMiddleware } from '../middleware/jwt-auth.middleware.js';
-import {
-  getGameCatalog,
-  openGame,
-  GREGMORN_CURRENCY,
-  GREGMORN_USER_ID,
-} from '../services/gregmorn.service.js';
+import { getGameCatalog, openGame, GREGMORN_CURRENCY, GREGMORN_USER_ID } from '../services/gregmorn.service.js';
 
 const router: RouterType = Router();
 router.use(jwtAuthMiddleware);
@@ -76,7 +71,9 @@ router.post('/launch', async (req: Request, res: Response): Promise<void> => {
     try {
       const catalog = await getGameCatalog(sessionCurrency);
       gameTitle = catalog.find((g) => g.id === gameId)?.title ?? gameId;
-    } catch { /* non-fatal */ }
+    } catch {
+      /* non-fatal */
+    }
 
     // Persist session
     await prisma.gregmornSession.create({
@@ -109,16 +106,18 @@ router.get('/sessions', async (req: Request, res: Response): Promise<void> => {
     take: 20,
   });
 
-  res.json(sessions.map((s) => ({
-    id: s.id,
-    sessionId: s.session_id,
-    gameId: s.game_id,
-    gameTitle: s.game_title,
-    currency: s.currency,
-    status: s.status,
-    createdAt: s.created_at.toISOString(),
-    closedAt: s.closed_at?.toISOString() ?? null,
-  })));
+  res.json(
+    sessions.map((s) => ({
+      id: s.id,
+      sessionId: s.session_id,
+      gameId: s.game_id,
+      gameTitle: s.game_title,
+      currency: s.currency,
+      status: s.status,
+      createdAt: s.created_at.toISOString(),
+      closedAt: s.closed_at?.toISOString() ?? null,
+    })),
+  );
 });
 
 export default router;

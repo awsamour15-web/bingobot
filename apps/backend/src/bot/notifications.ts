@@ -40,21 +40,14 @@ export async function notifyRoundStarting(_roundId: string, _stake: number): Pro
 /**
  * Notify a winning player privately.
  */
-export async function notifyWin(
-  playerId: string,
-  amount: number,
-  totalWinners = 1,
-): Promise<void> {
+export async function notifyWin(playerId: string, amount: number, totalWinners = 1): Promise<void> {
   try {
     if (!bot) return;
     const telegramId = await getPlayerTelegramId(playerId);
     if (!telegramId) return;
 
     const splitNote = totalWinners > 1 ? ` (${totalWinners} winners split the prize)` : '';
-    const text =
-      `🏆 <b>አሸነፉ!</b>\n\n` +
-      `💵 ${amount} ብር ወደ ዋሌትዎ ገብቷል${splitNote}.\n\n` +
-      `እንኳን ደስ ያልዎ! 🎉`;
+    const text = `🏆 <b>አሸነፉ!</b>\n\n` + `💵 ${amount} ብር ወደ ዋሌትዎ ገብቷል${splitNote}.\n\n` + `እንኳን ደስ ያልዎ! 🎉`;
 
     await trySend(telegramId.toString(), text);
   } catch (err) {
@@ -80,18 +73,15 @@ export async function announceWinnerPublicly(
     let winnerLines: string;
     if (winners.length === 1) {
       const w = winners[0]!;
-      winnerLines =
-        `🏆 <b>@${w.username}</b>\n` +
-        `   Cartela #${w.cartelaNumber} — <b>${w.amount} ብር</b>`;
+      winnerLines = `🏆 <b>@${w.username}</b>\n` + `   Cartela #${w.cartelaNumber} — <b>${w.amount} ብር</b>`;
     } else {
-      winnerLines = winners
-        .map(w => `🏅 @${w.username} — #${w.cartelaNumber} — <b>${w.amount}ብር</b>`)
-        .join('\n');
+      winnerLines = winners.map((w) => `🏅 @${w.username} — #${w.cartelaNumber} — <b>${w.amount}ብር</b>`).join('\n');
     }
 
     const text =
       `🎊 <b>አሸናፊ ተገኘ!</b>\n\n` +
-      winnerLines + '\n\n' +
+      winnerLines +
+      '\n\n' +
       `📊 ${calledCount} ቁጥሮች ጠርተው | ሽልማት: ${totalDerash} ብር | Stake: ${stake} ብር\n\n` +
       `🎮 ለመጫወት: @${botUsername}`;
 
@@ -103,19 +93,13 @@ export async function announceWinnerPublicly(
 
 // ─── Daily bonus notification ─────────────────────────────────────────────────
 
-export async function notifyDailyBonus(
-  telegramId: bigint,
-  amount: number,
-  streak: number,
-): Promise<void> {
+export async function notifyDailyBonus(telegramId: bigint, amount: number, streak: number): Promise<void> {
   const streakEmoji = streak >= 30 ? '🔥🔥🔥' : streak >= 7 ? '🔥🔥' : streak >= 3 ? '🔥' : '⭐';
-  const streakMsg   = streak > 1 ? `\n${streakEmoji} <b>${streak} ቀን streak!</b>` : '';
+  const streakMsg = streak > 1 ? `\n${streakEmoji} <b>${streak} ቀን streak!</b>` : '';
 
   await trySend(
     telegramId.toString(),
-    `🎁 <b>Daily Bonus</b>\n\n` +
-    `${amount} ብር ወደ play wallet ገብቷል!${streakMsg}\n\n` +
-    `ነገም ተመልሰው ለተጨማሪ ቦነስ! 😊`,
+    `🎁 <b>Daily Bonus</b>\n\n` + `${amount} ብር ወደ play wallet ገብቷል!${streakMsg}\n\n` + `ነገም ተመልሰው ለተጨማሪ ቦነስ! 😊`,
   );
 }
 
@@ -132,15 +116,13 @@ export async function notifyTransaction(
     const telegramId = await getPlayerTelegramId(playerId);
     if (!telegramId) return;
 
-    const isDeposit  = txType === 'deposit';
-    const icon  = isDeposit ? '✅' : '💸';
+    const isDeposit = txType === 'deposit';
+    const icon = isDeposit ? '✅' : '💸';
     const label = isDeposit ? 'ዲፖዚት ተረጋገጠ' : 'ብር ወጥቷል';
 
     await trySend(
       telegramId.toString(),
-      `${icon} <b>${label}</b>\n\n` +
-      `💵 ${amount} ብር\n` +
-      `💰 ቀሪ ሒሳብ: ${newBalance} ብር`,
+      `${icon} <b>${label}</b>\n\n` + `💵 ${amount} ብር\n` + `💰 ቀሪ ሒሳብ: ${newBalance} ብር`,
     );
   } catch (err) {
     console.error('[Notifications] notifyTransaction error:', err);
@@ -149,11 +131,7 @@ export async function notifyTransaction(
 
 // ─── Withdrawal notifications ─────────────────────────────────────────────────
 
-export async function notifyWithdrawalApproved(
-  playerId: string,
-  amount: number,
-  phone: string,
-): Promise<void> {
+export async function notifyWithdrawalApproved(playerId: string, amount: number, phone: string): Promise<void> {
   try {
     if (!bot) return;
     const telegramId = await getPlayerTelegramId(playerId);
@@ -162,19 +140,16 @@ export async function notifyWithdrawalApproved(
     await trySend(
       telegramId.toString(),
       `✅ <b>የማውጣት ጥያቄዎ ተፈቅዷል!</b>\n\n` +
-      `💵 መጠን: ${amount} ብር\n` +
-      `📱 ስልክ: ${phone}\n\n` +
-      `ብሩ ወደ ቴሌብር ቁጥርዎ ተልኳል። ❤️`,
+        `💵 መጠን: ${amount} ብር\n` +
+        `📱 ስልክ: ${phone}\n\n` +
+        `ብሩ ወደ ቴሌብር ቁጥርዎ ተልኳል። ❤️`,
     );
   } catch (err) {
     console.error('[Notifications] notifyWithdrawalApproved error:', err);
   }
 }
 
-export async function notifyWithdrawalRejected(
-  playerId: string,
-  amount?: number,
-): Promise<void> {
+export async function notifyWithdrawalRejected(playerId: string, amount?: number): Promise<void> {
   try {
     if (!bot) return;
     const telegramId = await getPlayerTelegramId(playerId);
@@ -184,9 +159,7 @@ export async function notifyWithdrawalRejected(
 
     await trySend(
       telegramId.toString(),
-      `❌ <b>የማውጣት ጥያቄዎ ውድቅ ተደርጓል።</b>\n\n` +
-      amountText +
-      `ሂሳብዎ ወደ ዋሌትዎ ተመልሷል። ለተጨማሪ መረጃ ድጋፍ ያግኙ።`,
+      `❌ <b>የማውጣት ጥያቄዎ ውድቅ ተደርጓል።</b>\n\n` + amountText + `ሂሳብዎ ወደ ዋሌትዎ ተመልሷል። ለተጨማሪ መረጃ ድጋፍ ያግኙ።`,
     );
   } catch (err) {
     console.error('[Notifications] notifyWithdrawalRejected error:', err);
@@ -229,21 +202,20 @@ export async function notifyAutoRejoinPrompt(
     if (!telegramId) return;
 
     const botUsername = process.env['BOT_USERNAME'] ?? 'f_bingobot';
-    const miniAppUrl  = process.env['MINI_APP_URL']  ?? 'https://bingobot-mini-app.vercel.app/';
+    const miniAppUrl = process.env['MINI_APP_URL'] ?? 'https://bingobot-mini-app.vercel.app/';
 
     const keyboard = {
-      inline_keyboard: [[
-        { text: `▶️ Rejoin #${lastCartelaNumber}`, url: `https://t.me/${botUsername}` },
-        { text: '🎮 Open Game', url: miniAppUrl },
-      ]],
+      inline_keyboard: [
+        [
+          { text: `▶️ Rejoin #${lastCartelaNumber}`, url: `https://t.me/${botUsername}` },
+          { text: '🎮 Open Game', url: miniAppUrl },
+        ],
+      ],
     };
 
-    await trySend(
-      telegramId.toString(),
-      `🔄 ሌላ ዙር ይጀምራል!\n\n` +
-      `Cartela #${lastCartelaNumber} ዳግም ለመቀላቀል 👇`,
-      { reply_markup: keyboard },
-    );
+    await trySend(telegramId.toString(), `🔄 ሌላ ዙር ይጀምራል!\n\n` + `Cartela #${lastCartelaNumber} ዳግም ለመቀላቀል 👇`, {
+      reply_markup: keyboard,
+    });
   } catch (err) {
     console.error('[Notifications] notifyAutoRejoinPrompt error:', err);
   }

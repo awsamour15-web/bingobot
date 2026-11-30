@@ -11,7 +11,7 @@ const router: RouterType = Router();
 router.use(cashierAuthMiddleware);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const byId = (id: string) => ({ id } as unknown as any);
+const byId = (id: string) => ({ id }) as unknown as any;
 
 // ─── GET /api/cashier/me ──────────────────────────────────────────────────────
 router.get('/me', async (req: Request, res: Response): Promise<void> => {
@@ -72,7 +72,8 @@ router.post('/deposits/:id/approve', async (req: Request, res: Response): Promis
       NOT_FOUND: 'Deposit record not found during claim.',
       CLAIMED: 'This deposit has already been claimed.',
       CANCELLED: 'This deposit has been cancelled.',
-      NOT_IN_TRUTH_STORE: 'No verified SMS receipt exists for this transaction. The payment has not been confirmed by the bank webhook yet.',
+      NOT_IN_TRUTH_STORE:
+        'No verified SMS receipt exists for this transaction. The payment has not been confirmed by the bank webhook yet.',
       FRAUD_AMOUNT: 'The amount in the verified SMS receipt does not match the deposit amount. Possible fraud.',
     };
     const status = result.reason === 'NOT_FOUND' ? 404 : 409;

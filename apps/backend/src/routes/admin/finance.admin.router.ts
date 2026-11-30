@@ -6,14 +6,13 @@ import { TxType, WalletType } from '@mada/shared';
 import prisma from '../../lib/prisma.js';
 import { WalletService } from '../../services/wallet.service.js';
 
-
 const router: RouterType = Router();
 
 // GET /api/admin/withdrawals — list pending withdrawal requests
 router.get('/withdrawals', async (_req: Request, res: Response): Promise<void> => {
   try {
     console.log('[Admin API] Fetching pending withdrawals...');
-    
+
     const withdrawals = await prisma.pendingWithdrawal.findMany({
       where: { status: 'pending' },
       orderBy: { created_at: 'desc' },
@@ -47,7 +46,9 @@ router.post('/withdrawals/:id/approve', async (req: Request, res: Response): Pro
   const { tx_number } = req.body as { tx_number?: string };
 
   if (!tx_number || typeof tx_number !== 'string' || tx_number.trim() === '') {
-    res.status(400).json({ error: 'TX_NUMBER_REQUIRED', message: 'Telebirr transaction number or SMS message is required' });
+    res
+      .status(400)
+      .json({ error: 'TX_NUMBER_REQUIRED', message: 'Telebirr transaction number or SMS message is required' });
     return;
   }
 
@@ -57,7 +58,9 @@ router.post('/withdrawals/:id/approve', async (req: Request, res: Response): Pro
   const txNumber = (parsed?.txNumber ?? tx_number.trim()).toUpperCase();
 
   if (!txNumber || txNumber.length < 6) {
-    res.status(400).json({ error: 'INVALID_TX', message: 'Could not extract a valid transaction number from the input' });
+    res
+      .status(400)
+      .json({ error: 'INVALID_TX', message: 'Could not extract a valid transaction number from the input' });
     return;
   }
 
@@ -85,9 +88,11 @@ router.post('/withdrawals/:id/approve', async (req: Request, res: Response): Pro
     });
 
     // Notify player via Telegram DM (non-blocking)
-    import('../../bot/notifications.js').then(({ notifyWithdrawalApproved }) => {
-      void notifyWithdrawalApproved(withdrawal.player.id, Number(withdrawal.amount), withdrawal.phone);
-    }).catch(() => {});
+    import('../../bot/notifications.js')
+      .then(({ notifyWithdrawalApproved }) => {
+        void notifyWithdrawalApproved(withdrawal.player.id, Number(withdrawal.amount), withdrawal.phone);
+      })
+      .catch(() => {});
 
     res.json({ success: true, tx_number: txNumber });
   } catch (err) {
@@ -127,9 +132,11 @@ router.post('/withdrawals/:id/reject', async (req: Request, res: Response): Prom
   );
 
   // Notify player via Telegram (non-blocking)
-  import('../../bot/notifications.js').then(({ notifyWithdrawalRejected }) => {
-    void notifyWithdrawalRejected(withdrawal.player.id, Number(withdrawal.amount));
-  }).catch(() => {});
+  import('../../bot/notifications.js')
+    .then(({ notifyWithdrawalRejected }) => {
+      void notifyWithdrawalRejected(withdrawal.player.id, Number(withdrawal.amount));
+    })
+    .catch(() => {});
 
   res.json({ success: true });
 });
@@ -169,28 +176,26 @@ router.get('/finance-summary', async (_req: Request, res: Response): Promise<voi
     return Number(result._sum.amount ?? 0);
   }
 
-  const [
-    depositDay, depositWeek, depositMonth, depositAll,
-    withdrawDay, withdrawWeek, withdrawMonth, withdrawAll,
-  ] = await Promise.all([
-    depositTotal(startOf('day')),
-    depositTotal(startOf('week')),
-    depositTotal(startOf('month')),
-    depositTotal(new Date(0)),
-    withdrawalTotal(startOf('day')),
-    withdrawalTotal(startOf('week')),
-    withdrawalTotal(startOf('month')),
-    withdrawalTotal(new Date(0)),
-  ]);
+  const [depositDay, depositWeek, depositMonth, depositAll, withdrawDay, withdrawWeek, withdrawMonth, withdrawAll] =
+    await Promise.all([
+      depositTotal(startOf('day')),
+      depositTotal(startOf('week')),
+      depositTotal(startOf('month')),
+      depositTotal(new Date(0)),
+      withdrawalTotal(startOf('day')),
+      withdrawalTotal(startOf('week')),
+      withdrawalTotal(startOf('month')),
+      withdrawalTotal(new Date(0)),
+    ]);
 
   res.json({
-    deposits:    { day: depositDay,  week: depositWeek,  month: depositMonth,  total: depositAll  },
+    deposits: { day: depositDay, week: depositWeek, month: depositMonth, total: depositAll },
     withdrawals: { day: withdrawDay, week: withdrawWeek, month: withdrawMonth, total: withdrawAll },
     profit: {
-      day:   depositDay   - withdrawDay,
-      week:  depositWeek  - withdrawWeek,
+      day: depositDay - withdrawDay,
+      week: depositWeek - withdrawWeek,
       month: depositMonth - withdrawMonth,
-      total: depositAll   - withdrawAll,
+      total: depositAll - withdrawAll,
     },
   });
 });

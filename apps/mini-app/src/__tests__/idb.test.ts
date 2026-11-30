@@ -29,10 +29,7 @@ function makeFakeIDB(opts: { failOnOpen?: boolean; triggerUpgrade?: boolean } = 
 
   // Helper: build a minimal fake IDBRequest that resolves async
   function makeRequest<T>(
-    executor: (
-      resolve: (v: T) => void,
-      reject: (e: DOMException | null) => void,
-    ) => void,
+    executor: (resolve: (v: T) => void, reject: (e: DOMException | null) => void) => void,
   ): IDBRequest<T> {
     const req = {
       onsuccess: null as ((ev: Event) => void) | null,
@@ -60,13 +57,18 @@ function makeFakeIDB(opts: { failOnOpen?: boolean; triggerUpgrade?: boolean } = 
     return {
       get: (key: IDBValidKey) => makeRequest<unknown>((res) => res(map.get(key))),
       put: (value: unknown, key: IDBValidKey) =>
-        makeRequest<IDBValidKey>((res) => { map.set(key, value); res(key); }),
+        makeRequest<IDBValidKey>((res) => {
+          map.set(key, value);
+          res(key);
+        }),
     } as unknown as IDBObjectStore;
   }
 
   const fakeDb = {
     objectStoreNames: { contains: (n: string) => n in stores },
-    createObjectStore: (name: string) => { stores[name] = stores[name] ?? new Map(); },
+    createObjectStore: (name: string) => {
+      stores[name] = stores[name] ?? new Map();
+    },
     transaction: (storeName: string) => ({
       objectStore: () => makeObjectStore(storeName),
     }),
@@ -119,9 +121,7 @@ function makeFakeIDB(opts: { failOnOpen?: boolean; triggerUpgrade?: boolean } = 
  * Install a fake indexedDB on globalThis and return a cleanup function.
  * Returns { openMock, cleanup, openCount }.
  */
-function installFakeIndexedDB(
-  opts: { failOnOpen?: boolean; triggerUpgrade?: boolean; throwOnOpen?: boolean } = {},
-) {
+function installFakeIndexedDB(opts: { failOnOpen?: boolean; triggerUpgrade?: boolean; throwOnOpen?: boolean } = {}) {
   const { makeOpenRequest } = makeFakeIDB(opts);
   let openCount = 0;
 
@@ -173,13 +173,17 @@ function installFakeIndexedDBWithUpgrade() {
 
   const upgradeDb = {
     objectStoreNames: { contains: () => false },
-    createObjectStore: (name: string) => { createdStores.push(name); },
+    createObjectStore: (name: string) => {
+      createdStores.push(name);
+    },
     transaction: () => ({ objectStore: () => ({ get: () => makeAsyncGetRequest() }) }),
   } as unknown as IDBDatabase;
 
   const fakeDb = {
     objectStoreNames: { contains: (n: string) => ['sounds', 'cartelas'].includes(n) },
-    createObjectStore: (name: string) => { createdStores.push(name); },
+    createObjectStore: (name: string) => {
+      createdStores.push(name);
+    },
     transaction: () => ({ objectStore: () => ({ get: () => makeAsyncGetRequest() }) }),
   } as unknown as IDBDatabase;
 
@@ -245,8 +249,14 @@ function installRoundTripFakeIDB() {
     };
     Promise.resolve().then(() =>
       executor(
-        (v) => { req.result = v; req.onsuccess?.call(req as unknown as IDBRequest<T>, new Event('success')); },
-        (e) => { req.error = e; req.onerror?.call(req as unknown as IDBRequest<T>, new Event('error')); },
+        (v) => {
+          req.result = v;
+          req.onsuccess?.call(req as unknown as IDBRequest<T>, new Event('success'));
+        },
+        (e) => {
+          req.error = e;
+          req.onerror?.call(req as unknown as IDBRequest<T>, new Event('error'));
+        },
       ),
     );
     return req as unknown as IDBRequest<T>;
@@ -257,13 +267,18 @@ function installRoundTripFakeIDB() {
     return {
       get: (key: IDBValidKey) => makeRequest<unknown>((res) => res(map.get(key))),
       put: (value: unknown, key: IDBValidKey) =>
-        makeRequest<IDBValidKey>((res) => { map.set(key, value); res(key); }),
+        makeRequest<IDBValidKey>((res) => {
+          map.set(key, value);
+          res(key);
+        }),
     } as unknown as IDBObjectStore;
   }
 
   const fakeDb = {
     objectStoreNames: { contains: (n: string) => n in stores },
-    createObjectStore: (name: string) => { stores[name] = stores[name] ?? new Map(); },
+    createObjectStore: (name: string) => {
+      stores[name] = stores[name] ?? new Map();
+    },
     transaction: (storeName: string) => ({ objectStore: () => makeObjectStore(storeName) }),
   } as unknown as IDBDatabase;
 
@@ -368,9 +383,9 @@ describe('6.3 QuotaExceededError handling', () => {
     const idb = await import('../lib/idb');
 
     // Simulate QuotaExceededError by spying on the already-imported module function
-    const putSpy = vi.spyOn(idb, 'idbPut').mockRejectedValue(
-      new DOMException('QuotaExceededError', 'QuotaExceededError'),
-    );
+    const putSpy = vi
+      .spyOn(idb, 'idbPut')
+      .mockRejectedValue(new DOMException('QuotaExceededError', 'QuotaExceededError'));
 
     let threw = false;
     try {
@@ -434,23 +449,18 @@ describe('Property 1: IDB singleton', () => {
 
   it('indexedDB.open is called only once regardless of N concurrent idbGet calls', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fc.integer({ min: 2, max: 20 }),
-        async (n) => {
-          vi.resetModules();
+      fc.asyncProperty(fc.integer({ min: 2, max: 20 }), async (n) => {
+        vi.resetModules();
 
-          const { openMock, cleanup } = installFakeIndexedDB();
-          const idb = await import('../lib/idb');
+        const { openMock, cleanup } = installFakeIndexedDB();
+        const idb = await import('../lib/idb');
 
-          await Promise.all(
-            Array.from({ length: n }, () => idb.idbGet('sounds', 1).catch(() => {})),
-          );
+        await Promise.all(Array.from({ length: n }, () => idb.idbGet('sounds', 1).catch(() => {})));
 
-          const count = (openMock as ReturnType<typeof vi.fn>).mock.calls.length;
-          cleanup();
-          return count === 1;
-        },
-      ),
+        const count = (openMock as ReturnType<typeof vi.fn>).mock.calls.length;
+        cleanup();
+        return count === 1;
+      }),
       { numRuns: 100 },
     );
   });

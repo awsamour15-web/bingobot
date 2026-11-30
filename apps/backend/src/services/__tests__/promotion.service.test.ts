@@ -51,7 +51,7 @@ describe('PromotionService', () => {
           title: 'Test',
           content_type: 'text',
           text_content: longText,
-        })
+        }),
       ).rejects.toThrow('text_content exceeds 4096 characters');
     });
 
@@ -74,7 +74,7 @@ describe('PromotionService', () => {
         PromotionService.create({
           title: 'Test',
           content_type: 'audio' as any,
-        })
+        }),
       ).rejects.toThrow('Unsupported content type: audio');
     });
 
@@ -83,7 +83,7 @@ describe('PromotionService', () => {
         PromotionService.create({
           title: 'Test',
           content_type: 'text',
-        })
+        }),
       ).rejects.toThrow('text_content is required for text promotions');
     });
 
@@ -92,7 +92,7 @@ describe('PromotionService', () => {
         PromotionService.create({
           title: 'Test',
           content_type: 'image',
-        })
+        }),
       ).rejects.toThrow('media_file_id is required for media promotions');
     });
   });
@@ -130,9 +130,9 @@ describe('PromotionService', () => {
 
     it('should reject text content exceeding 4096 characters on update', async () => {
       const longText = 'a'.repeat(4097);
-      await expect(
-        PromotionService.update('1', { text_content: longText })
-      ).rejects.toThrow('text_content exceeds 4096 characters');
+      await expect(PromotionService.update('1', { text_content: longText })).rejects.toThrow(
+        'text_content exceeds 4096 characters',
+      );
     });
   });
 

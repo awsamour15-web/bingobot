@@ -29,7 +29,7 @@ export interface AgentDashboardStats {
   totalPlayersInvited: number;
   totalCommission: number;
   weeklyCommission: number; // UTC+3 current week Mon–Sun
-  dailyCommission: number;  // UTC+3 today
+  dailyCommission: number; // UTC+3 today
   commissionBalance: number;
   players: AgentPlayerRow[];
   withdrawalRequests: AgentCommissionWithdrawal[];
@@ -310,7 +310,11 @@ export const AgentService = {
     };
   },
 
-  async requestCommissionWithdrawal(agentId: string, amount: number, phone: string): Promise<AgentCommissionWithdrawal> {
+  async requestCommissionWithdrawal(
+    agentId: string,
+    amount: number,
+    phone: string,
+  ): Promise<AgentCommissionWithdrawal> {
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new Error('Withdrawal amount must be positive');
     }
@@ -329,7 +333,14 @@ export const AgentService = {
     }
 
     // Atomic check-and-debit inside a single transaction to prevent TOCTOU race
-    let withdrawal: { id: string; amount: { toString(): string }; phone: string; status: 'pending' | 'approved' | 'rejected'; created_at: Date; tx_number: string | null };
+    let withdrawal: {
+      id: string;
+      amount: { toString(): string };
+      phone: string;
+      status: 'pending' | 'approved' | 'rejected';
+      created_at: Date;
+      tx_number: string | null;
+    };
 
     try {
       withdrawal = await prisma.$transaction(async (tx) => {
@@ -481,10 +492,7 @@ export const AgentService = {
     });
 
     return agents.map((a) => {
-      const totalCommission = a.referred_players.reduce(
-        (sum, c) => sum.add(c.commission_amount),
-        new Decimal(0),
-      );
+      const totalCommission = a.referred_players.reduce((sum, c) => sum.add(c.commission_amount), new Decimal(0));
       return {
         id: a.id,
         telegramUsername: a.telegram_username,
@@ -512,10 +520,7 @@ export const AgentService = {
       },
     });
 
-    const totalCommission = agent.referred_players.reduce(
-      (sum, c) => sum.add(c.commission_amount),
-      new Decimal(0),
-    );
+    const totalCommission = agent.referred_players.reduce((sum, c) => sum.add(c.commission_amount), new Decimal(0));
 
     // Fetch players with their play wallet balance and per-player commission
     const players = await prisma.player.findMany({
@@ -593,13 +598,13 @@ export const AgentService = {
         const { bot } = await import('../bot/index.js');
         const botUsername = process.env.BOT_USERNAME || 'MadaBingoBot';
         const playerInvite = `https://t.me/${botUsername}?start=ref_agent_${agent.id}`;
-        
+
         await bot?.api.sendMessage(
           agent.telegram_id.toString(),
           `🎉 Congratulations! Your partner application has been approved!\n\n` +
-          `You can now earn 10% commission on all deposits from players you invite.\n\n` +
-          `Your player invite link:\n${playerInvite}\n\n` +
-          `Share your invite link with friends to start earning commissions!`
+            `You can now earn 10% commission on all deposits from players you invite.\n\n` +
+            `Your player invite link:\n${playerInvite}\n\n` +
+            `Share your invite link with friends to start earning commissions!`,
         );
       } catch (err) {
         console.error('[Agent Service] Failed to notify agent of approval:', err);
@@ -626,12 +631,12 @@ export const AgentService = {
     if (agent.telegram_id) {
       try {
         const { bot } = await import('../bot/index.js');
-        
+
         await bot?.api.sendMessage(
           agent.telegram_id.toString(),
           `❌ Your partner application has been reviewed.\n\n` +
-          `Unfortunately, we cannot approve your application at this time.\n\n` +
-          `Please contact support for more information.`
+            `Unfortunately, we cannot approve your application at this time.\n\n` +
+            `Please contact support for more information.`,
         );
       } catch (err) {
         console.error('[Agent Service] Failed to notify agent of rejection:', err);

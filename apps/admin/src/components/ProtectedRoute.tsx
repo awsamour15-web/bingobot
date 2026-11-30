@@ -6,10 +6,10 @@ function isTokenValid(token: string): boolean {
     // Check if token has the correct JWT structure (3 parts separated by dots)
     const parts = token.split('.');
     if (parts.length !== 3) return false;
-    
+
     const payload = parts[1];
     if (!payload) return false;
-    
+
     // Parse JWT payload (second part of JWT)
     const decoded = JSON.parse(atob(payload));
     // Check if token is expired (exp is in seconds, Date.now() is in milliseconds)

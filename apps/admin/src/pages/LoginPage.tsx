@@ -13,7 +13,8 @@ export function LoginPage() {
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true); setError(null);
+    setLoading(true);
+    setError(null);
     try {
       const res = await fetch(`${BASE_URL}/api/admin/auth/login`, {
         method: 'POST',
@@ -22,7 +23,10 @@ export function LoginPage() {
         body: JSON.stringify({ username, password }),
       });
       const data = (await res.json()) as { token?: string; error?: string };
-      if (!res.ok) { setError(data.error ?? 'Login failed'); return; }
+      if (!res.ok) {
+        setError(data.error ?? 'Login failed');
+        return;
+      }
       if (data.token) {
         // Store token in sessionStorage (cleared on tab close, safer than localStorage)
         // The HttpOnly cookie is also set by the server for automatic auth.
@@ -30,15 +34,21 @@ export function LoginPage() {
         // Clear any old localStorage token
         localStorage.removeItem('adminJwt');
         navigate('/', { replace: true });
-      } else { setError('No token received'); }
+      } else {
+        setError('No token received');
+      }
     } catch (err: unknown) {
       setError((err as Error).message ?? 'Network error');
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
     <>
-      <style>{GLOBAL_CSS}{`
+      <style>
+        {GLOBAL_CSS}
+        {`
         [data-theme="dark"] .login-root {
           background:
             radial-gradient(ellipse at 20% 20%, rgba(99,102,241,0.2) 0%, transparent 50%),
@@ -63,34 +73,58 @@ export function LoginPage() {
           border-color: rgba(99,102,241,0.7) !important;
           box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
         }
-      `}</style>
-      <div className="login-root" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+      `}
+      </style>
+      <div
+        className="login-root"
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}
+      >
         <div className="login-card fade-in">
           {/* Logo */}
           <div style={{ textAlign: 'center', marginBottom: 32 }}>
-            <div style={{
-              width: 56, height: 56, margin: '0 auto 14px',
-              borderRadius: 16,
-              background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 24,
-              boxShadow: '0 8px 24px rgba(99,102,241,0.4)',
-            }}>
+            <div
+              style={{
+                width: 56,
+                height: 56,
+                margin: '0 auto 14px',
+                borderRadius: 16,
+                background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 24,
+                boxShadow: '0 8px 24px rgba(99,102,241,0.4)',
+              }}
+            >
               🎲
             </div>
-            <h1 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 800, color: 'var(--c-text)', letterSpacing: '-0.03em' }}>
+            <h1
+              style={{
+                margin: '0 0 4px',
+                fontSize: 22,
+                fontWeight: 800,
+                color: 'var(--c-text)',
+                letterSpacing: '-0.03em',
+              }}
+            >
               Mada Bingo
             </h1>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--c-muted)' }}>
-              Admin Dashboard
-            </p>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--c-muted)' }}>Admin Dashboard</p>
           </div>
 
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {error && <Alert type="error">{error}</Alert>}
 
             <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--c-text-secondary)', marginBottom: 6 }}>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: 'var(--c-text-secondary)',
+                  marginBottom: 6,
+                }}
+              >
                 Username
               </label>
               <input
@@ -105,7 +139,15 @@ export function LoginPage() {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--c-text-secondary)', marginBottom: 6 }}>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: 'var(--c-text-secondary)',
+                  marginBottom: 6,
+                }}
+              >
                 Password
               </label>
               <input

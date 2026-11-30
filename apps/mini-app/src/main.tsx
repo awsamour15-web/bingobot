@@ -25,7 +25,8 @@ function Root() {
     }
 
     // Only clear stale session on fresh app open, not on user-triggered reloads.
-    const isReload = performance?.navigation?.type === 1 ||
+    const isReload =
+      performance?.navigation?.type === 1 ||
       (performance?.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
 
     if (!isReload) {
@@ -36,7 +37,7 @@ function Root() {
       // but preserve intentional deep links like /agent/dashboard and /cashier
       const keepHashes = ['/agent/dashboard', '/cashier'];
       const currentHash = window.location.hash.replace('#', '');
-      const shouldKeep = keepHashes.some(h => currentHash.startsWith(h));
+      const shouldKeep = keepHashes.some((h) => currentHash.startsWith(h));
       if (!shouldKeep && window.location.hash && window.location.hash !== '#/' && window.location.hash !== '#') {
         window.location.replace(window.location.pathname + '#/');
       }

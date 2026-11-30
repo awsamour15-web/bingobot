@@ -52,7 +52,7 @@ async function getProcessedCartelas(poolSize: number): Promise<ProcessedCartela[
   });
   // Pre-process: replace free space (index 12) with 0 once, not on every simulation tick
   const defs: ProcessedCartela[] = rows.map((c) => {
-    const g = (c.grid as number[]).slice();
+    const g = c.grid.slice();
     g[12] = 0;
     return { cartela_number: c.cartela_number, grid: g };
   });
@@ -100,7 +100,10 @@ async function getBotBalance(): Promise<number> {
 
 async function getBotStakes(): Promise<Set<number>> {
   const raw = await getConfigOrDefault('mock_bot_stakes', '10,20,50');
-  const stakes = raw.split(',').map((s) => parseInt(s.trim(), 10)).filter(Boolean);
+  const stakes = raw
+    .split(',')
+    .map((s) => parseInt(s.trim(), 10))
+    .filter(Boolean);
   return new Set(stakes.length ? stakes : [10, 20, 50]);
 }
 
@@ -142,10 +145,7 @@ const WIN_TIMING_MAX_ATTEMPTS = 30; // max shuffle attempts before giving up
  *
  * Uses the round's `winning_pattern` for accurate win detection.
  */
-async function preSimulateRound(
-  poolSize: number,
-  winningPattern: string,
-): Promise<SimulationResult | null> {
+async function preSimulateRound(poolSize: number, winningPattern: string): Promise<SimulationResult | null> {
   const processedCartelas = await getProcessedCartelas(poolSize);
   if (!processedCartelas.length) return null;
 
@@ -207,8 +207,8 @@ async function preSimulateRound(
       const picked = windowCandidates[Math.floor(Math.random() * windowCandidates.length)]!;
       console.log(
         `[MockBot] Pre-sim attempt ${attempt + 1}: cartela #${picked.cartela.cartela_number} ` +
-        `wins at call ${picked.numbersUntilWin} ✓ ` +
-        `(${windowCandidates.length} window candidates, ${earlyWinCartelas.length} early-win cartelas to reserve)`,
+          `wins at call ${picked.numbersUntilWin} ✓ ` +
+          `(${windowCandidates.length} window candidates, ${earlyWinCartelas.length} early-win cartelas to reserve)`,
       );
       return {
         sequence,
@@ -218,11 +218,15 @@ async function preSimulateRound(
       };
     }
 
-    console.log(`[MockBot] Pre-sim attempt ${attempt + 1}: no cartela wins in [${WIN_TIMING_MIN},${WIN_TIMING_MAX}], retrying...`);
+    console.log(
+      `[MockBot] Pre-sim attempt ${attempt + 1}: no cartela wins in [${WIN_TIMING_MIN},${WIN_TIMING_MAX}], retrying...`,
+    );
   }
 
   // All attempts exhausted — fall back: use the sequence with fewest early-win cartelas
-  console.log(`[MockBot] Could not find win in [${WIN_TIMING_MIN},${WIN_TIMING_MAX}] after ${WIN_TIMING_MAX_ATTEMPTS} attempts — using best available`);
+  console.log(
+    `[MockBot] Could not find win in [${WIN_TIMING_MIN},${WIN_TIMING_MAX}] after ${WIN_TIMING_MAX_ATTEMPTS} attempts — using best available`,
+  );
   const fallbackSeq = shuffle(Array.from({ length: 75 }, (_, i) => i + 1));
   const { earlyWinCartelas: fbEarly } = analyseSequence(fallbackSeq);
   // Find the earliest winning cartela on the fallback sequence as the winner
@@ -270,7 +274,9 @@ export const MockPlayerBotService = {
 
       const allowedStakes = await getBotStakes();
       if (!allowedStakes.has(stake)) {
-        console.log(`[MockBot] Skipping round ${roundId} — stake ${stake} not in allowed set [${[...allowedStakes].join(',')}] (enable it in Admin → Mock Players → Active on stakes)`);
+        console.log(
+          `[MockBot] Skipping round ${roundId} — stake ${stake} not in allowed set [${[...allowedStakes].join(',')}] (enable it in Admin → Mock Players → Active on stakes)`,
+        );
         return;
       }
 
@@ -315,11 +321,13 @@ export const MockPlayerBotService = {
           nce.setPreGeneratedSequence(roundId, sim.sequence);
           console.log(
             `[MockBot] Pre-simulated round ${roundId}: cartela #${sim.winningCartelaNumber} wins ` +
-            `after ${sim.numbersUntilWin} numbers (pattern: ${winningPattern}), ` +
-            `${earlyWinCartelas.length} early-win cartelas to reserve for mock players`,
+              `after ${sim.numbersUntilWin} numbers (pattern: ${winningPattern}), ` +
+              `${earlyWinCartelas.length} early-win cartelas to reserve for mock players`,
           );
         } else {
-          console.log(`[MockBot] Pre-simulation found no usable winner for round ${roundId} — win mode disabled for this round`);
+          console.log(
+            `[MockBot] Pre-simulation found no usable winner for round ${roundId} — win mode disabled for this round`,
+          );
         }
       }
 
@@ -350,7 +358,9 @@ export const MockPlayerBotService = {
 
       console.log(
         `[MockBot] Auto-joining ${selected.length} mock players into round ${roundId}` +
-        (predeterminedWinnerCartelaNumber !== null ? ` (pre-sim win: cartela #${predeterminedWinnerCartelaNumber})` : ''),
+          (predeterminedWinnerCartelaNumber !== null
+            ? ` (pre-sim win: cartela #${predeterminedWinnerCartelaNumber})`
+            : ''),
       );
 
       // Verify round is still pending before bulk join
@@ -424,12 +434,28 @@ export const MockPlayerBotService = {
         // Deduct stake from each mock player so game_entry transactions exist.
         // This ensures derash is correctly calculated from actual payments.
         try {
-          await WalletService.debit(player.id, WalletType.play, stake, TxType.game_entry, roundId, 'Mock bot game entry');
+          await WalletService.debit(
+            player.id,
+            WalletType.play,
+            stake,
+            TxType.game_entry,
+            roundId,
+            'Mock bot game entry',
+          );
         } catch {
           // If insufficient funds, try main wallet
           try {
-            await WalletService.debit(player.id, WalletType.main, stake, TxType.game_entry, roundId, 'Mock bot game entry');
-          } catch { /* ignore — mock player may have zero balance */ }
+            await WalletService.debit(
+              player.id,
+              WalletType.main,
+              stake,
+              TxType.game_entry,
+              roundId,
+              'Mock bot game entry',
+            );
+          } catch {
+            /* ignore — mock player may have zero balance */
+          }
         }
       };
 
@@ -456,7 +482,10 @@ export const MockPlayerBotService = {
       // Recalculate derash and reset start_time to now+40s so the countdown
       // always shows ~40s from when mock players finish joining (not from round creation)
       const entryCount = await prisma.roundEntry.count({ where: { round_id: roundId, is_watching: false } });
-      const roundForDerash = await prisma.gameRound.findUnique({ where: { id: roundId }, select: { stake: true, commission_pct: true } });
+      const roundForDerash = await prisma.gameRound.findUnique({
+        where: { id: roundId },
+        select: { stake: true, commission_pct: true },
+      });
       if (roundForDerash) {
         const s = parseFloat(roundForDerash.stake.toString());
         await prisma.gameRound.update({
@@ -468,9 +497,13 @@ export const MockPlayerBotService = {
         });
       }
 
-      console.log(`[MockBot] Bulk-joined ${selected.length} mock players into round ${roundId} in ${Date.now() - joinStartedAt}ms`);
+      console.log(
+        `[MockBot] Bulk-joined ${selected.length} mock players into round ${roundId} in ${Date.now() - joinStartedAt}ms`,
+      );
       if (predeterminedWinnerCartelaNumber !== null) {
-        console.log(`[MockBot] Predetermined winner: cartela #${predeterminedWinnerCartelaNumber} → ${selected[0]!.username}`);
+        console.log(
+          `[MockBot] Predetermined winner: cartela #${predeterminedWinnerCartelaNumber} → ${selected[0]!.username}`,
+        );
       }
 
       // Stagger CARTELA_TAKEN broadcasts 100ms apart so clients see players
@@ -485,7 +518,7 @@ export const MockPlayerBotService = {
           const delay = 50 + Math.floor(Math.random() * 300);
           // fire-and-forget each broadcast with a randomized delay
           void (async (c: number, n: number, delay: number) => {
-            await new Promise(resolve => setTimeout(resolve, delay));
+            await new Promise((resolve) => setTimeout(resolve, delay));
             if (GameRoundService._onCartelaTaken) {
               await GameRoundService._onCartelaTaken(roundId, [c], n, undefined);
             }

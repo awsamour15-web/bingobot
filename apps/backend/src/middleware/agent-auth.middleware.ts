@@ -22,11 +22,7 @@ declare global {
  * checks payload.role === 'agent', and attaches `{ agentId }` to `req.agent`.
  * Returns 401 if token is missing/invalid, 403 if agent is suspended.
  */
-export async function agentAuthMiddleware(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
+export async function agentAuthMiddleware(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers['authorization'];
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {

@@ -9,6 +9,7 @@ vi.mock('../lib/prisma.js', () => ({
     },
     config: {
       findUnique: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
       upsert: vi.fn(),
     },
   },
@@ -48,11 +49,12 @@ describe('RoundScheduler immediate start behavior', () => {
 
   it('creates a pending round for a stake when the active DB row has no live NCE timer', async () => {
     vi.mocked(prisma.config.findUnique).mockResolvedValue(null);
-    vi.mocked(prisma.gameRound.findMany).mockImplementation(((async ({ where }: any) => {
+    vi.mocked(prisma.config.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.gameRound.findMany).mockImplementation((async ({ where }: any) => {
       if (where?.status === 'pending') return [];
       if (where?.status === 'active') return [{ id: 'active-round-1', stake: 10 }];
       return [];
-    }) as any));
+    }) as any);
     vi.mocked(prisma.gameRound.create).mockResolvedValue({
       id: 'pending-round-1',
       stake: 10,

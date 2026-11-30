@@ -20,8 +20,8 @@ import {
 
 // TxType values added via migration — cast as any to avoid Prisma enum mismatch
 // until prisma migrate deploy is run in production
-const EXT_GAME_BET      = 'ext_game_bet'      as unknown as import('@mada/shared').TxType;
-const EXT_GAME_WIN      = 'ext_game_win'      as unknown as import('@mada/shared').TxType;
+const EXT_GAME_BET = 'ext_game_bet' as unknown as import('@mada/shared').TxType;
+const EXT_GAME_WIN = 'ext_game_win' as unknown as import('@mada/shared').TxType;
 const EXT_GAME_ROLLBACK = 'ext_game_rollback' as unknown as import('@mada/shared').TxType;
 
 const router: RouterType = Router();
@@ -92,9 +92,12 @@ router.post('/callback', requireCallbackSignature, async (req: Request, res: Res
   const cmd = body['cmd'] as string | undefined;
 
   switch (cmd) {
-    case 'getBalance': return handleGetBalance(req, res);
-    case 'writeBet':   return handleWriteBet(req, res);
-    case 'rollback':   return handleRollback(req, res);
+    case 'getBalance':
+      return handleGetBalance(req, res);
+    case 'writeBet':
+      return handleWriteBet(req, res);
+    case 'rollback':
+      return handleRollback(req, res);
     default:
       failResponse(res, String(body['login'] ?? ''), `unknown cmd: ${cmd}`, 400);
   }
@@ -191,11 +194,20 @@ async function handleWriteBet(req: Request, res: Response): Promise<void> {
 
   // ── Lookup player & session ────────────────────────────────────────────────
   const player = await getPlayerByLogin(login);
-  if (!player) { failResponse(res, login, 'player not found'); return; }
-  if (player.is_suspended) { failResponse(res, login, 'player suspended'); return; }
+  if (!player) {
+    failResponse(res, login, 'player not found');
+    return;
+  }
+  if (player.is_suspended) {
+    failResponse(res, login, 'player suspended');
+    return;
+  }
 
   const session = await prisma.gregmornSession.findUnique({ where: { session_id: sessionid } });
-  if (!session) { failResponse(res, login, 'session not found'); return; }
+  if (!session) {
+    failResponse(res, login, 'session not found');
+    return;
+  }
 
   // ── Convert game-currency amounts → ETB ───────────────────────────────────
   const betEtb = bet > 0 ? await gameCurrencyToEtb(bet, session.currency) : 0;
@@ -260,10 +272,12 @@ async function handleWriteBet(req: Request, res: Response): Promise<void> {
 
   // Close session if round is finished and this is a final write
   if (round_finished && win >= 0 && bet === 0) {
-    await prisma.gregmornSession.update({
-      where: { session_id: sessionid },
-      data: { status: 'closed', closed_at: new Date() },
-    }).catch(() => {}); // non-fatal
+    await prisma.gregmornSession
+      .update({
+        where: { session_id: sessionid },
+        data: { status: 'closed', closed_at: new Date() },
+      })
+      .catch(() => {}); // non-fatal
   }
 
   res.json({
@@ -302,7 +316,10 @@ async function handleRollback(req: Request, res: Response): Promise<void> {
   }
 
   const player = await getPlayerByLogin(login);
-  if (!player) { failResponse(res, login, 'player not found'); return; }
+  if (!player) {
+    failResponse(res, login, 'player not found');
+    return;
+  }
 
   // Check the original bet transaction exists
   const original = await prisma.gregmornTransaction.findUnique({

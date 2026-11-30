@@ -32,8 +32,14 @@ type BtnVariant = 'primary' | 'danger' | 'success' | 'ghost' | 'outline' | 'warn
 type BtnSize = 'sm' | 'md' | 'lg';
 
 export function Btn({
-  children, onClick, variant = 'primary', disabled = false,
-  size = 'md', type = 'button', fullWidth = false, icon,
+  children,
+  onClick,
+  variant = 'primary',
+  disabled = false,
+  size = 'md',
+  type = 'button',
+  fullWidth = false,
+  icon,
 }: {
   children: React.ReactNode;
   onClick?: () => void;
@@ -106,8 +112,7 @@ export function Btn({
   };
 
   return (
-    <button type={type} onClick={onClick} disabled={disabled}
-      style={{ ...base, ...variants[variant], ...sizes[size] }}>
+    <button type={type} onClick={onClick} disabled={disabled} style={{ ...base, ...variants[variant], ...sizes[size] }}>
       {icon && <span style={{ display: 'flex', alignItems: 'center' }}>{icon}</span>}
       {children}
     </button>
@@ -121,20 +126,30 @@ type BadgeVariant = 'success' | 'danger' | 'warning' | 'info' | 'neutral' | 'pri
 export function Badge({ children, variant = 'neutral' }: { children: React.ReactNode; variant?: BadgeVariant }) {
   const map: Record<BadgeVariant, React.CSSProperties> = {
     success: { background: 'rgba(34,197,94,0.12)', color: '#4ade80', border: '1px solid rgba(34,197,94,0.2)' },
-    danger:  { background: 'rgba(239,68,68,0.12)',  color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' },
+    danger: { background: 'rgba(239,68,68,0.12)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' },
     warning: { background: 'rgba(245,158,11,0.12)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.2)' },
-    info:    { background: 'rgba(59,130,246,0.12)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)' },
-    neutral: { background: 'rgba(148,163,184,0.1)', color: 'var(--c-muted)', border: '1px solid rgba(148,163,184,0.15)' },
+    info: { background: 'rgba(59,130,246,0.12)', color: '#60a5fa', border: '1px solid rgba(59,130,246,0.2)' },
+    neutral: {
+      background: 'rgba(148,163,184,0.1)',
+      color: 'var(--c-muted)',
+      border: '1px solid rgba(148,163,184,0.15)',
+    },
     primary: { background: 'rgba(99,102,241,0.12)', color: '#a5b4fc', border: '1px solid rgba(99,102,241,0.2)' },
   };
   return (
-    <span style={{
-      ...map[variant],
-      borderRadius: 6, padding: '3px 8px',
-      fontSize: 11, fontWeight: 600,
-      textTransform: 'uppercase', letterSpacing: '0.06em',
-      display: 'inline-block', whiteSpace: 'nowrap',
-    }}>
+    <span
+      style={{
+        ...map[variant],
+        borderRadius: 6,
+        padding: '3px 8px',
+        fontSize: 11,
+        fontWeight: 600,
+        textTransform: 'uppercase',
+        letterSpacing: '0.06em',
+        display: 'inline-block',
+        whiteSpace: 'nowrap',
+      }}
+    >
       {children}
     </span>
   );
@@ -142,31 +157,41 @@ export function Badge({ children, variant = 'neutral' }: { children: React.React
 
 // ─── Card ─────────────────────────────────────────────────────────────────────
 
-export function Card({ children, style, accent }: {
+export function Card({
+  children,
+  style,
+  accent,
+}: {
   children: React.ReactNode;
   style?: React.CSSProperties;
   accent?: boolean;
 }) {
   return (
-    <div style={{
-      position: 'relative',
-      background: 'var(--c-bg-card)',
-      border: '1px solid var(--c-border)',
-      borderRadius: 16,
-      padding: '24px',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 8px 24px rgba(0,0,0,0.08)',
-      overflow: 'hidden',
-      transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-      ...style,
-    }}>
+    <div
+      style={{
+        position: 'relative',
+        background: 'var(--c-bg-card)',
+        border: '1px solid var(--c-border)',
+        borderRadius: 16,
+        padding: '24px',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 8px 24px rgba(0,0,0,0.08)',
+        overflow: 'hidden',
+        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+        ...style,
+      }}
+    >
       {accent !== false && (
-        <div style={{
-          position: 'absolute',
-          top: 0, left: 0, right: 0,
-          height: 3,
-          background: 'linear-gradient(90deg, #6366f1, #8b5cf6, #06b6d4)',
-          borderRadius: '16px 16px 0 0',
-        }} />
+        <div
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 3,
+            background: 'linear-gradient(90deg, #6366f1, #8b5cf6, #06b6d4)',
+            borderRadius: '16px 16px 0 0',
+          }}
+        />
       )}
       <div style={{ paddingTop: accent !== false ? 4 : 0 }}>{children}</div>
     </div>
@@ -175,28 +200,32 @@ export function Card({ children, style, accent }: {
 
 // ─── Card Header ──────────────────────────────────────────────────────────────
 
-export function CardHeader({ title, subtitle, action }: {
+export function CardHeader({
+  title,
+  subtitle,
+  action,
+}: {
   title: string;
   subtitle?: string;
   action?: React.ReactNode;
 }) {
   return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      marginBottom: 20,
-      gap: 12,
-      flexWrap: 'wrap',
-    }}>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        marginBottom: 20,
+        gap: 12,
+        flexWrap: 'wrap',
+      }}
+    >
       <div>
         <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--c-text)', letterSpacing: '-0.01em' }}>
           {title}
         </h2>
         {subtitle && (
-          <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.5 }}>
-            {subtitle}
-          </p>
+          <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--c-muted)', lineHeight: 1.5 }}>{subtitle}</p>
         )}
       </div>
       {action && <div style={{ flexShrink: 0 }}>{action}</div>}
@@ -206,53 +235,86 @@ export function CardHeader({ title, subtitle, action }: {
 
 // ─── Stat Card ────────────────────────────────────────────────────────────────
 
-export function StatCard({ label, value, color, icon }: {
+export function StatCard({
+  label,
+  value,
+  color,
+  icon,
+}: {
   label: string;
   value: string | number;
   color?: string;
   icon?: string;
 }) {
   return (
-    <div style={{
-      background: 'var(--c-bg-card)',
-      border: '1px solid var(--c-border)',
-      borderRadius: 14,
-      padding: '20px',
-      display: 'flex',
-      alignItems: 'center',
-      gap: 14,
-      boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-      position: 'relative',
-      overflow: 'hidden',
-      transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-    }}>
-      <div style={{
-        position: 'absolute', right: -8, top: -8,
-        width: 72, height: 72, borderRadius: '50%',
-        background: color ? `${color}14` : 'rgba(99,102,241,0.1)',
-        pointerEvents: 'none',
-      }} />
+    <div
+      style={{
+        background: 'var(--c-bg-card)',
+        border: '1px solid var(--c-border)',
+        borderRadius: 14,
+        padding: '20px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 14,
+        boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+        position: 'relative',
+        overflow: 'hidden',
+        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          right: -8,
+          top: -8,
+          width: 72,
+          height: 72,
+          borderRadius: '50%',
+          background: color ? `${color}14` : 'rgba(99,102,241,0.1)',
+          pointerEvents: 'none',
+        }}
+      />
       {icon && (
-        <div style={{
-          width: 44, height: 44, borderRadius: 12,
-          background: color ? `${color}18` : 'rgba(99,102,241,0.12)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 20, flexShrink: 0, position: 'relative', zIndex: 1,
-        }}>
+        <div
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 12,
+            background: color ? `${color}18` : 'rgba(99,102,241,0.12)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 20,
+            flexShrink: 0,
+            position: 'relative',
+            zIndex: 1,
+          }}
+        >
           {icon}
         </div>
       )}
       <div style={{ position: 'relative', zIndex: 1 }}>
-        <div style={{
-          fontSize: 11, color: 'var(--c-muted)', fontWeight: 600,
-          textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4,
-        }}>
+        <div
+          style={{
+            fontSize: 11,
+            color: 'var(--c-muted)',
+            fontWeight: 600,
+            textTransform: 'uppercase',
+            letterSpacing: '0.08em',
+            marginBottom: 4,
+          }}
+        >
           {label}
         </div>
-        <div style={{
-          fontSize: 26, fontWeight: 800, color: color ?? 'var(--c-text)',
-          lineHeight: 1, letterSpacing: '-0.03em',
-        }}>
+        <div
+          style={{
+            fontSize: 26,
+            fontWeight: 800,
+            color: color ?? 'var(--c-text)',
+            lineHeight: 1,
+            letterSpacing: '-0.03em',
+          }}
+        >
           {value}
         </div>
       </div>
@@ -263,27 +325,122 @@ export function StatCard({ label, value, color, icon }: {
 // ─── Custom icons ─────────────────────────────────────────────────────────────
 
 export type IconName =
-  | 'dashboard' | 'players' | 'finance' | 'deposits' | 'withdrawals'
-  | 'agents' | 'promotions' | 'cartelas' | 'settings' | 'spark' | 'trend' | 'ticket' | 'bonus';
+  | 'dashboard'
+  | 'players'
+  | 'finance'
+  | 'deposits'
+  | 'withdrawals'
+  | 'agents'
+  | 'promotions'
+  | 'cartelas'
+  | 'settings'
+  | 'spark'
+  | 'trend'
+  | 'ticket'
+  | 'bonus';
 
-export function CustomIcon({ name, size = 18, color = 'currentColor' }: {
-  name: IconName; size?: number; color?: string;
+export function CustomIcon({
+  name,
+  size = 18,
+  color = 'currentColor',
+}: {
+  name: IconName;
+  size?: number;
+  color?: string;
 }) {
-  const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: color, strokeWidth: 1.75, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  const p = {
+    width: size,
+    height: size,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: color,
+    strokeWidth: 1.75,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+  };
   const icons: Record<IconName, React.ReactNode> = {
-    dashboard: <svg {...p}><path d="M4 18V9.5M10 18V6M16 18v-7M22 18V4" /></svg>,
-    players: <svg {...p}><circle cx="9" cy="7" r="3" /><path d="M4 18c.8-2.2 3-3.5 5-3.5S12.2 15.8 13 18" /><path d="M15.5 8.5a2.5 2.5 0 0 1 0 5" /><path d="M18.5 17.5c-.6-1.6-2.2-2.5-3.7-2.5" /></svg>,
-    finance: <svg {...p}><circle cx="12" cy="12" r="8" /><path d="M12 8v8M9 11h3.8a2.2 2.2 0 1 1 0 4.4H9" /></svg>,
-    deposits: <svg {...p}><path d="M6 8h12l-1 9H7L6 8Z" /><path d="M9 8V6.5A3 3 0 0 1 12 3.5a3 3 0 0 1 3 3V8" /><path d="M12 12v4" /></svg>,
-    withdrawals: <svg {...p}><path d="M16 4h4v4" /><path d="M8 16 20 4" /><path d="M4 8h12v12H4z" /></svg>,
-    agents: <svg {...p}><path d="M6 18a6 6 0 0 1 12 0" /><circle cx="12" cy="8" r="3.5" /><path d="M18 18a6 6 0 0 0-1.5-3.8" /></svg>,
-    promotions: <svg {...p}><path d="M4 12V7.5A1.5 1.5 0 0 1 5.5 6H7l2-3h6l2 3h1.5A1.5 1.5 0 0 1 20 7.5V12" /><path d="M7 12h10v6a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-6Z" /><path d="M10 15h4" /></svg>,
-    bonus: <svg {...p}><path d="M12 2v20M17 6.5A3.5 3.5 0 0 0 12 4a3.5 3.5 0 0 0-5 3.5A3.5 3.5 0 0 0 12 11a3.5 3.5 0 0 1 5 3.5A3.5 3.5 0 0 1 12 18a3.5 3.5 0 0 1-5-3.5" /><path d="M7 7h.01M17 17h.01" /></svg>,
-    cartelas: <svg {...p}><path d="M7 4h10l3 3v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="M9 9h6M9 12h6M9 15h4" /></svg>,
-    settings: <svg {...p}><circle cx="12" cy="12" r="3.1" /><path d="M19.4 15a7.8 7.8 0 0 0 .1-1l1.9-1.5-1.8-3.1-2.3.7a7 7 0 0 0-1.7-1l-.4-2.4H9.8l-.4 2.4a7 7 0 0 0-1.7 1l-2.3-.7-1.8 3.1L4.5 14a7.8 7.8 0 0 0 .1 1l-1.9 1.5 1.8 3.1 2.3-.7c.5.4 1.1.8 1.7 1l.4 2.4h4.4l.4-2.4c.6-.2 1.2-.6 1.7-1l2.3.7 1.8-3.1L19.4 15Z" /></svg>,
-    spark: <svg {...p}><path d="M12 2v6M12 16v6M4.9 4.9l4.2 4.2M14.9 14.9l4.2 4.2M2 12h6M16 12h6M4.9 19.1l4.2-4.2M14.9 9.1l4.2-4.2" /></svg>,
-    trend: <svg {...p}><path d="M4 16l5-5 4 4 7-9" /><path d="M17 6h3v3" /></svg>,
-    ticket: <svg {...p}><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5v2.2a2.2 2.2 0 0 0 0 4.4v2.2A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-2.2a2.2 2.2 0 0 0 0-4.4V8.5Z" /><path d="M9 9h6M9 15h6" /></svg>,
+    dashboard: (
+      <svg {...p}>
+        <path d="M4 18V9.5M10 18V6M16 18v-7M22 18V4" />
+      </svg>
+    ),
+    players: (
+      <svg {...p}>
+        <circle cx="9" cy="7" r="3" />
+        <path d="M4 18c.8-2.2 3-3.5 5-3.5S12.2 15.8 13 18" />
+        <path d="M15.5 8.5a2.5 2.5 0 0 1 0 5" />
+        <path d="M18.5 17.5c-.6-1.6-2.2-2.5-3.7-2.5" />
+      </svg>
+    ),
+    finance: (
+      <svg {...p}>
+        <circle cx="12" cy="12" r="8" />
+        <path d="M12 8v8M9 11h3.8a2.2 2.2 0 1 1 0 4.4H9" />
+      </svg>
+    ),
+    deposits: (
+      <svg {...p}>
+        <path d="M6 8h12l-1 9H7L6 8Z" />
+        <path d="M9 8V6.5A3 3 0 0 1 12 3.5a3 3 0 0 1 3 3V8" />
+        <path d="M12 12v4" />
+      </svg>
+    ),
+    withdrawals: (
+      <svg {...p}>
+        <path d="M16 4h4v4" />
+        <path d="M8 16 20 4" />
+        <path d="M4 8h12v12H4z" />
+      </svg>
+    ),
+    agents: (
+      <svg {...p}>
+        <path d="M6 18a6 6 0 0 1 12 0" />
+        <circle cx="12" cy="8" r="3.5" />
+        <path d="M18 18a6 6 0 0 0-1.5-3.8" />
+      </svg>
+    ),
+    promotions: (
+      <svg {...p}>
+        <path d="M4 12V7.5A1.5 1.5 0 0 1 5.5 6H7l2-3h6l2 3h1.5A1.5 1.5 0 0 1 20 7.5V12" />
+        <path d="M7 12h10v6a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-6Z" />
+        <path d="M10 15h4" />
+      </svg>
+    ),
+    bonus: (
+      <svg {...p}>
+        <path d="M12 2v20M17 6.5A3.5 3.5 0 0 0 12 4a3.5 3.5 0 0 0-5 3.5A3.5 3.5 0 0 0 12 11a3.5 3.5 0 0 1 5 3.5A3.5 3.5 0 0 1 12 18a3.5 3.5 0 0 1-5-3.5" />
+        <path d="M7 7h.01M17 17h.01" />
+      </svg>
+    ),
+    cartelas: (
+      <svg {...p}>
+        <path d="M7 4h10l3 3v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
+        <path d="M9 9h6M9 12h6M9 15h4" />
+      </svg>
+    ),
+    settings: (
+      <svg {...p}>
+        <circle cx="12" cy="12" r="3.1" />
+        <path d="M19.4 15a7.8 7.8 0 0 0 .1-1l1.9-1.5-1.8-3.1-2.3.7a7 7 0 0 0-1.7-1l-.4-2.4H9.8l-.4 2.4a7 7 0 0 0-1.7 1l-2.3-.7-1.8 3.1L4.5 14a7.8 7.8 0 0 0 .1 1l-1.9 1.5 1.8 3.1 2.3-.7c.5.4 1.1.8 1.7 1l.4 2.4h4.4l.4-2.4c.6-.2 1.2-.6 1.7-1l2.3.7 1.8-3.1L19.4 15Z" />
+      </svg>
+    ),
+    spark: (
+      <svg {...p}>
+        <path d="M12 2v6M12 16v6M4.9 4.9l4.2 4.2M14.9 14.9l4.2 4.2M2 12h6M16 12h6M4.9 19.1l4.2-4.2M14.9 9.1l4.2-4.2" />
+      </svg>
+    ),
+    trend: (
+      <svg {...p}>
+        <path d="M4 16l5-5 4 4 7-9" />
+        <path d="M17 6h3v3" />
+      </svg>
+    ),
+    ticket: (
+      <svg {...p}>
+        <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5v2.2a2.2 2.2 0 0 0 0 4.4v2.2A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-2.2a2.2 2.2 0 0 0 0-4.4V8.5Z" />
+        <path d="M9 9h6M9 15h6" />
+      </svg>
+    ),
   };
   return <>{icons[name]}</>;
 }
@@ -295,7 +452,11 @@ function formatAnimatedNumber(value: number) {
 }
 
 export function KpiCard({
-  label, value, delta, icon, tone = 'indigo',
+  label,
+  value,
+  delta,
+  icon,
+  tone = 'indigo',
   trend = [42, 55, 52, 68, 70, 76, 88],
 }: {
   label: string;
@@ -322,7 +483,7 @@ export function KpiCard({
     if (!isNumeric) return;
     const duration = 600;
     const startTime = performance.now();
-    const num = value as number;
+    const num = value;
     let frame = 0;
     const tick = (now: number) => {
       const progress = Math.min((now - startTime) / duration, 1);
@@ -339,57 +500,94 @@ export function KpiCard({
     const max = Math.max(...trend);
     const min = Math.min(...trend);
     const range = Math.max(max - min, 1);
-    return trend.map((v, i) => {
-      const x = (i / (trend.length - 1)) * 100;
-      const y = 100 - ((v - min) / range) * 72 - 12;
-      return `${i === 0 ? 'M' : 'L'} ${x} ${y}`;
-    }).join(' ');
+    return trend
+      .map((v, i) => {
+        const x = (i / (trend.length - 1)) * 100;
+        const y = 100 - ((v - min) / range) * 72 - 12;
+        return `${i === 0 ? 'M' : 'L'} ${x} ${y}`;
+      })
+      .join(' ');
   }, [trend]);
 
   return (
-    <div style={{
-      position: 'relative',
-      overflow: 'hidden',
-      background: 'var(--c-bg-card)',
-      border: `1px solid var(--c-border)`,
-      borderRadius: 16,
-      padding: '20px',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 8px 24px rgba(0,0,0,0.06)',
-      minHeight: 160,
-      cursor: 'default',
-      transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-    }}>
-      <div style={{
-        position: 'absolute', inset: 0,
-        background: `radial-gradient(circle at top right, ${t.soft}, transparent 50%)`,
-        pointerEvents: 'none',
-      }} />
+    <div
+      style={{
+        position: 'relative',
+        overflow: 'hidden',
+        background: 'var(--c-bg-card)',
+        border: `1px solid var(--c-border)`,
+        borderRadius: 16,
+        padding: '20px',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 8px 24px rgba(0,0,0,0.06)',
+        minHeight: 160,
+        cursor: 'default',
+        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: `radial-gradient(circle at top right, ${t.soft}, transparent 50%)`,
+          pointerEvents: 'none',
+        }}
+      />
       <div style={{ position: 'relative', zIndex: 1 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{
-              width: 38, height: 38, borderRadius: 10,
-              background: t.soft, color: t.glow,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-            }}>
+            <div
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 10,
+                background: t.soft,
+                color: t.glow,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+              }}
+            >
               <CustomIcon name={icon} size={17} color={t.glow} />
             </div>
-            <div style={{ fontSize: 11, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+            <div
+              style={{
+                fontSize: 11,
+                color: 'var(--c-muted)',
+                fontWeight: 600,
+                textTransform: 'uppercase',
+                letterSpacing: '0.08em',
+              }}
+            >
               {label}
             </div>
           </div>
           {delta && (
-            <span style={{
-              padding: '4px 8px', borderRadius: 6, fontSize: 11,
-              background: t.soft, color: t.text, fontWeight: 700,
-            }}>
+            <span
+              style={{
+                padding: '4px 8px',
+                borderRadius: 6,
+                fontSize: 11,
+                background: t.soft,
+                color: t.text,
+                fontWeight: 700,
+              }}
+            >
               {delta}
             </span>
           )}
         </div>
 
-        <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: '-0.04em', color: 'var(--c-text)', lineHeight: 1, marginBottom: 14 }}>
+        <div
+          style={{
+            fontSize: 32,
+            fontWeight: 800,
+            letterSpacing: '-0.04em',
+            color: 'var(--c-text)',
+            lineHeight: 1,
+            marginBottom: 14,
+          }}
+        >
           {isNumeric ? formatAnimatedNumber(Number(display)) : value}
         </div>
 
@@ -402,7 +600,14 @@ export function KpiCard({
               </linearGradient>
             </defs>
             <path d={`${chartPath} L 100 100 L 0 100 Z`} fill={`url(#kg-${label})`} opacity={0.1} />
-            <path d={chartPath} fill="none" stroke={`url(#kg-${label})`} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d={chartPath}
+              fill="none"
+              stroke={`url(#kg-${label})`}
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         </div>
       </div>
@@ -415,46 +620,58 @@ export function KpiCard({
 export function Table({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ overflowX: 'auto', borderRadius: 12, border: '1px solid var(--c-border)' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 640 }}>
-        {children}
-      </table>
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 640 }}>{children}</table>
     </div>
   );
 }
 
 export function Th({ children, right }: { children: React.ReactNode; right?: boolean }) {
   return (
-    <th style={{
-      padding: '10px 16px',
-      background: 'var(--c-table-head)',
-      color: 'var(--c-muted)',
-      fontWeight: 600, fontSize: 11,
-      textTransform: 'uppercase', letterSpacing: '0.07em',
-      textAlign: right ? 'right' : 'left',
-      borderBottom: '1px solid var(--c-border)',
-      whiteSpace: 'nowrap',
-    }}>
+    <th
+      style={{
+        padding: '10px 16px',
+        background: 'var(--c-table-head)',
+        color: 'var(--c-muted)',
+        fontWeight: 600,
+        fontSize: 11,
+        textTransform: 'uppercase',
+        letterSpacing: '0.07em',
+        textAlign: right ? 'right' : 'left',
+        borderBottom: '1px solid var(--c-border)',
+        whiteSpace: 'nowrap',
+      }}
+    >
       {children}
     </th>
   );
 }
 
-export function Td({ children, muted, mono, right, style }: {
+export function Td({
+  children,
+  muted,
+  mono,
+  right,
+  style,
+}: {
   children: React.ReactNode;
-  muted?: boolean; mono?: boolean; right?: boolean;
+  muted?: boolean;
+  mono?: boolean;
+  right?: boolean;
   style?: React.CSSProperties;
 }) {
   return (
-    <td style={{
-      padding: '12px 16px',
-      borderBottom: '1px solid var(--c-border)',
-      color: muted ? 'var(--c-muted)' : 'var(--c-text)',
-      verticalAlign: 'middle',
-      fontFamily: mono ? 'monospace' : undefined,
-      fontSize: mono ? 12 : 13,
-      textAlign: right ? 'right' : 'left',
-      ...style,
-    }}>
+    <td
+      style={{
+        padding: '12px 16px',
+        borderBottom: '1px solid var(--c-border)',
+        color: muted ? 'var(--c-muted)' : 'var(--c-text)',
+        verticalAlign: 'middle',
+        fontFamily: mono ? 'monospace' : undefined,
+        fontSize: mono ? 12 : 13,
+        textAlign: right ? 'right' : 'left',
+        ...style,
+      }}
+    >
       {children}
     </td>
   );
@@ -480,12 +697,15 @@ export function TrLoading({ cols }: { cols: number }) {
         <tr key={i}>
           {[...Array(cols)].map((__, j) => (
             <td key={j} style={{ padding: '12px 16px', borderBottom: '1px solid var(--c-border)' }}>
-              <div style={{
-                height: 14, borderRadius: 4,
-                background: 'var(--c-shimmer)',
-                animation: 'shimmer 1.4s ease infinite',
-                width: j === 0 ? '60%' : j === cols - 1 ? '40%' : '80%',
-              }} />
+              <div
+                style={{
+                  height: 14,
+                  borderRadius: 4,
+                  background: 'var(--c-shimmer)',
+                  animation: 'shimmer 1.4s ease infinite',
+                  width: j === 0 ? '60%' : j === cols - 1 ? '40%' : '80%',
+                }}
+              />
             </td>
           ))}
         </tr>
@@ -496,23 +716,35 @@ export function TrLoading({ cols }: { cols: number }) {
 
 // ─── Alert ───────────────────────────────────────────────────────────────────
 
-export function Alert({ type, children }: {
+export function Alert({
+  type,
+  children,
+}: {
   type: 'error' | 'success' | 'warning' | 'info';
   children: React.ReactNode;
 }) {
   const map = {
-    error:   { bg: 'rgba(239,68,68,0.08)',  color: '#f87171', border: 'rgba(239,68,68,0.2)',  icon: '✕' },
-    success: { bg: 'rgba(34,197,94,0.08)',  color: '#4ade80', border: 'rgba(34,197,94,0.2)',  icon: '✓' },
+    error: { bg: 'rgba(239,68,68,0.08)', color: '#f87171', border: 'rgba(239,68,68,0.2)', icon: '✕' },
+    success: { bg: 'rgba(34,197,94,0.08)', color: '#4ade80', border: 'rgba(34,197,94,0.2)', icon: '✓' },
     warning: { bg: 'rgba(245,158,11,0.08)', color: '#fbbf24', border: 'rgba(245,158,11,0.2)', icon: '⚠' },
-    info:    { bg: 'rgba(59,130,246,0.08)', color: '#60a5fa', border: 'rgba(59,130,246,0.2)', icon: 'ℹ' },
+    info: { bg: 'rgba(59,130,246,0.08)', color: '#60a5fa', border: 'rgba(59,130,246,0.2)', icon: 'ℹ' },
   };
   const s = map[type];
   return (
-    <div style={{
-      padding: '10px 14px', borderRadius: 10, fontSize: 13, marginBottom: 14,
-      background: s.bg, color: s.color, border: `1px solid ${s.border}`,
-      display: 'flex', alignItems: 'flex-start', gap: 8,
-    }}>
+    <div
+      style={{
+        padding: '10px 14px',
+        borderRadius: 10,
+        fontSize: 13,
+        marginBottom: 14,
+        background: s.bg,
+        color: s.color,
+        border: `1px solid ${s.border}`,
+        display: 'flex',
+        alignItems: 'flex-start',
+        gap: 8,
+      }}
+    >
       <span style={{ fontWeight: 700, flexShrink: 0, marginTop: 1 }}>{s.icon}</span>
       <span style={{ lineHeight: 1.5 }}>{children}</span>
     </div>
@@ -521,15 +753,17 @@ export function Alert({ type, children }: {
 
 // ─── Field ────────────────────────────────────────────────────────────────────
 
-export function Field({ label, children, hint }: {
-  label: string; children: React.ReactNode; hint?: string;
-}) {
+export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <label style={{
-        fontSize: 12, fontWeight: 600, color: 'var(--c-text-secondary)',
-        letterSpacing: '0.02em',
-      }}>
+      <label
+        style={{
+          fontSize: 12,
+          fontWeight: 600,
+          color: 'var(--c-text-secondary)',
+          letterSpacing: '0.02em',
+        }}
+      >
         {label}
       </label>
       {children}
@@ -558,19 +792,27 @@ export const selectCss: React.CSSProperties = { ...inputCss, cursor: 'pointer' }
 
 export function PageHeader({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: 24,
-      flexWrap: 'wrap',
-      gap: 12,
-    }}>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 24,
+        flexWrap: 'wrap',
+        gap: 12,
+      }}
+    >
       <div>
-        <h1 style={{
-          margin: 0, fontSize: 24, fontWeight: 800,
-          color: 'var(--c-text)', letterSpacing: '-0.03em', lineHeight: 1.1,
-        }}>
+        <h1
+          style={{
+            margin: 0,
+            fontSize: 24,
+            fontWeight: 800,
+            color: 'var(--c-text)',
+            letterSpacing: '-0.03em',
+            lineHeight: 1.1,
+          }}
+        >
           {title}
         </h1>
       </div>
@@ -583,27 +825,48 @@ export function PageHeader({ title, action }: { title: string; action?: React.Re
 
 export function DarkToggle({ dark, onToggle }: { dark: boolean; onToggle: () => void }) {
   return (
-    <button onClick={onToggle}
+    <button
+      onClick={onToggle}
       aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       style={{
-        display: 'flex', alignItems: 'center', gap: 6,
-        background: 'var(--c-bg-secondary)', border: '1px solid var(--c-border)',
-        borderRadius: 20, padding: '5px 10px', cursor: 'pointer',
-        color: 'var(--c-muted)', fontSize: 12, fontWeight: 500,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        background: 'var(--c-bg-secondary)',
+        border: '1px solid var(--c-border)',
+        borderRadius: 20,
+        padding: '5px 10px',
+        cursor: 'pointer',
+        color: 'var(--c-muted)',
+        fontSize: 12,
+        fontWeight: 500,
         transition: 'all 0.15s',
       }}
     >
-      <span style={{
-        position: 'relative', display: 'inline-block',
-        width: 28, height: 16, borderRadius: 8,
-        background: dark ? '#6366f1' : 'rgba(148,163,184,0.3)',
-        transition: 'background 0.2s', flexShrink: 0,
-      }}>
-        <span style={{
-          position: 'absolute', top: 2, left: dark ? 14 : 2,
-          width: 12, height: 12, borderRadius: '50%',
-          background: '#fff', transition: 'left 0.2s',
-        }} />
+      <span
+        style={{
+          position: 'relative',
+          display: 'inline-block',
+          width: 28,
+          height: 16,
+          borderRadius: 8,
+          background: dark ? '#6366f1' : 'rgba(148,163,184,0.3)',
+          transition: 'background 0.2s',
+          flexShrink: 0,
+        }}
+      >
+        <span
+          style={{
+            position: 'absolute',
+            top: 2,
+            left: dark ? 14 : 2,
+            width: 12,
+            height: 12,
+            borderRadius: '50%',
+            background: '#fff',
+            transition: 'left 0.2s',
+          }}
+        />
       </span>
       {dark ? '🌙' : '☀️'}
     </button>

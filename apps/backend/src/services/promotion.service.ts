@@ -6,7 +6,7 @@ import { Decimal } from '@prisma/client/runtime/library.js';
 const MAX_TEXT_LENGTH = 4096;
 const MAX_CAPTION_LENGTH = 1024;
 const VALID_CONTENT_TYPES = ['text', 'image', 'video', 'gif'] as const;
-type PromotionContentType = typeof VALID_CONTENT_TYPES[number];
+type PromotionContentType = (typeof VALID_CONTENT_TYPES)[number];
 type PromotionStatus = 'active' | 'inactive';
 type PromotionScheduleFrequency = 'once' | 'daily' | 'weekly' | 'monthly' | 'interval';
 
@@ -314,7 +314,11 @@ export const PromotionService = {
         if (Number(deposits._sum.amount ?? 0) < criteria.minDeposits) continue;
       }
 
-      if (criteria.hasPlayedRounds && (!('round_entries' in player) || (player.round_entries as unknown[]).length === 0)) continue;
+      if (
+        criteria.hasPlayedRounds &&
+        (!('round_entries' in player) || (player.round_entries as unknown[]).length === 0)
+      )
+        continue;
 
       eligible.push({ id: player.id, telegram_id: String(player.telegram_id), username: player.username });
     }

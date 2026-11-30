@@ -1,4 +1,4 @@
-﻿// Admin games stats endpoint
+// Admin games stats endpoint
 // GET /api/admin/games/stats -- bingo transaction totals, profit/loss
 
 import { Router, type Request, type Response, type Router as RouterType } from 'express';
@@ -46,9 +46,12 @@ router.get('/stats', async (_req: Request, res: Response): Promise<void> => {
   res.json({
     games: [
       {
-        key: 'bingo', name: 'Bingo', icon: '🎯',
+        key: 'bingo',
+        name: 'Bingo',
+        icon: '🎯',
         totalRounds: bingoStats._count.id,
-        totalBets: bingoTotalBets, totalPaid: bingoPrizesPaid,
+        totalBets: bingoTotalBets,
+        totalPaid: bingoPrizesPaid,
         profit: bingoTotalBets - bingoPrizesPaid,
       },
     ],

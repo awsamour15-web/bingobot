@@ -75,9 +75,7 @@ router.get('/me', async (req: Request, res: Response): Promise<void> => {
   let longestStreak = player.longest_streak ?? 1;
 
   const lastLoginDate = player.last_login_date;
-  const lastStr = lastLoginDate
-    ? new Date(lastLoginDate.getTime() + ADDIS_OFFSET_MS).toISOString().slice(0, 10)
-    : null;
+  const lastStr = lastLoginDate ? new Date(lastLoginDate.getTime() + ADDIS_OFFSET_MS).toISOString().slice(0, 10) : null;
 
   if (lastStr !== todayStr) {
     if (lastStr) {
@@ -98,14 +96,18 @@ router.get('/me', async (req: Request, res: Response): Promise<void> => {
     longestStreak = Math.max(longestStreak, loginStreak);
 
     // Update streak in background (non-blocking)
-    void prisma.player.update({
-      where: { id: playerId },
-      data: {
-        login_streak: loginStreak,
-        longest_streak: longestStreak,
-        last_login_date: new Date(todayStr + 'T00:00:00.000Z'),
-      },
-    }).catch(() => { /* ignore streak update errors */ });
+    void prisma.player
+      .update({
+        where: { id: playerId },
+        data: {
+          login_streak: loginStreak,
+          longest_streak: longestStreak,
+          last_login_date: new Date(todayStr + 'T00:00:00.000Z'),
+        },
+      })
+      .catch(() => {
+        /* ignore streak update errors */
+      });
   }
 
   const profile: PlayerProfile = {

@@ -67,15 +67,22 @@ const FULL_HOUSE: number[][] = [Array.from({ length: 25 }, (_, i) => i)];
 
 function getLinesForPattern(pattern: WinPattern): number[][] {
   switch (pattern) {
-    case 'row':            return ROWS;
-    case 'column':         return COLUMNS;
-    case 'diagonal_tl_br': return [[0, 6, 12, 18, 24]];
-    case 'diagonal_tr_bl': return [[4, 8, 12, 16, 20]];
-    case 'corners':        return CORNERS;
-    case 'full_house':     return FULL_HOUSE;
+    case 'row':
+      return ROWS;
+    case 'column':
+      return COLUMNS;
+    case 'diagonal_tl_br':
+      return [[0, 6, 12, 18, 24]];
+    case 'diagonal_tr_bl':
+      return [[4, 8, 12, 16, 20]];
+    case 'corners':
+      return CORNERS;
+    case 'full_house':
+      return FULL_HOUSE;
     case 'any_line':
     default:
-      return [...ROWS, ...COLUMNS, ...DIAGONALS];  }
+      return [...ROWS, ...COLUMNS, ...DIAGONALS];
+  }
 }
 
 // ─── Parse winning pattern field (single string or JSON array) ───────────────
@@ -92,7 +99,7 @@ export function parseWinPatterns(raw: string): WinPattern[] {
       // fall through to single-value
     }
   }
-  return [raw as WinPattern];
+  return [raw];
 }
 
 // ─── Pure win check ───────────────────────────────────────────────────────────
@@ -129,10 +136,7 @@ async function getClaimWindowMs(): Promise<number> {
 
 // ─── distributeWinnings ───────────────────────────────────────────────────────
 
-async function distributeWinnings(
-  roundId: string,
-  winners: Map<string, { cartelaNumber: number }>,
-): Promise<void> {
+async function distributeWinnings(roundId: string, winners: Map<string, { cartelaNumber: number }>): Promise<void> {
   // Snapshot the winners map immediately so the timer callback always has a
   // consistent view even if the in-memory state is mutated after this point.
   const winnersSnapshot = new Map(winners);
@@ -146,69 +150,72 @@ async function distributeWinnings(
     // The FOR UPDATE lock on the round row acts as a distributed mutex —
     // only one instance can proceed past it; others will see status !== active
     // and return early, making this safe in multi-instance deployments.
-    await prisma.$transaction(async (tx) => {
-      // 1. Lock the round row — distributed mutex across all instances
-      const rounds = await tx.gameRound.findMany({
-        where: { id: roundId },
-        select: { id: true, status: true, derash: true },
-      });
-      const round = rounds[0];
-      // Guard: if another instance already completed this round, bail out
-      if (!round || round.status !== GameStatus.active) return;
-
-      const derash = Math.round(Number(round.derash)); // work in integer birr units
-      const winnerCount = winnersSnapshot.size;
-      const splitAmount = Math.floor(derash / winnerCount);
-      const remainder = derash - splitAmount * winnerCount;
-
-      // Lexicographically smallest player ID receives the remainder
-      const sortedIds = [...winnersSnapshot.keys()].sort();
-      const smallestId = sortedIds[0]!;
-
-      // 2. Insert RoundWinner rows
-      const winnerRows = [...winnersSnapshot.entries()].map(([playerId, { cartelaNumber }]) => ({
-        round_id: roundId,
-        player_id: playerId,
-        cartela_number: cartelaNumber,
-        split_amount: playerId === smallestId ? splitAmount + remainder : splitAmount,
-      }));
-
-      await tx.roundWinner.createMany({ data: winnerRows });
-
-      // 3. Credit each winner's main wallet (wins go to main so they can be withdrawn)
-      for (const [playerId] of winnersSnapshot.entries()) {
-        const amount = playerId === smallestId ? splitAmount + remainder : splitAmount;
-        if (amount <= 0) continue;
-
-        const walletRows = await tx.wallet.findMany({
-          where: { player_id: playerId, type: 'main' as any },
-          select: { id: true },
-          take: 1,
+    await prisma.$transaction(
+      async (tx) => {
+        // 1. Lock the round row — distributed mutex across all instances
+        const rounds = await tx.gameRound.findMany({
+          where: { id: roundId },
+          select: { id: true, status: true, derash: true },
         });
-        const walletId = walletRows[0]?.id;
-        if (!walletId) continue;
+        const round = rounds[0];
+        // Guard: if another instance already completed this round, bail out
+        if (!round || round.status !== GameStatus.active) return;
 
-        await tx.wallet.update({
-          where: { id: walletId },
-          data: { balance: { increment: amount } },
-        });
-        await tx.transaction.create({
-          data: { wallet_id: walletId, type: TxType.game_win, amount, reference_id: roundId },
-        });
-      }
+        const derash = Math.round(Number(round.derash)); // work in integer birr units
+        const winnerCount = winnersSnapshot.size;
+        const splitAmount = Math.floor(derash / winnerCount);
+        const remainder = derash - splitAmount * winnerCount;
 
-      // 4. Update GameRound — marks it completed so no other instance can re-enter
-      const smallestWinner = winnersSnapshot.get(smallestId)!;
-      await tx.gameRound.update({
-        where: { id: roundId },
-        data: {
-          status: GameStatus.completed,
-          winner_player_id: smallestId,
-          winner_cartela_number: smallestWinner.cartelaNumber,
-          ended_at: new Date(),
-        },
-      });
-    }, { timeout: 30_000 });
+        // Lexicographically smallest player ID receives the remainder
+        const sortedIds = [...winnersSnapshot.keys()].sort();
+        const smallestId = sortedIds[0]!;
+
+        // 2. Insert RoundWinner rows
+        const winnerRows = [...winnersSnapshot.entries()].map(([playerId, { cartelaNumber }]) => ({
+          round_id: roundId,
+          player_id: playerId,
+          cartela_number: cartelaNumber,
+          split_amount: playerId === smallestId ? splitAmount + remainder : splitAmount,
+        }));
+
+        await tx.roundWinner.createMany({ data: winnerRows });
+
+        // 3. Credit each winner's main wallet (wins go to main so they can be withdrawn)
+        for (const [playerId] of winnersSnapshot.entries()) {
+          const amount = playerId === smallestId ? splitAmount + remainder : splitAmount;
+          if (amount <= 0) continue;
+
+          const walletRows = await tx.wallet.findMany({
+            where: { player_id: playerId, type: 'main' as any },
+            select: { id: true },
+            take: 1,
+          });
+          const walletId = walletRows[0]?.id;
+          if (!walletId) continue;
+
+          await tx.wallet.update({
+            where: { id: walletId },
+            data: { balance: { increment: amount } },
+          });
+          await tx.transaction.create({
+            data: { wallet_id: walletId, type: TxType.game_win, amount, reference_id: roundId },
+          });
+        }
+
+        // 4. Update GameRound — marks it completed so no other instance can re-enter
+        const smallestWinner = winnersSnapshot.get(smallestId)!;
+        await tx.gameRound.update({
+          where: { id: roundId },
+          data: {
+            status: GameStatus.completed,
+            winner_player_id: smallestId,
+            winner_cartela_number: smallestWinner.cartelaNumber,
+            ended_at: new Date(),
+          },
+        });
+      },
+      { timeout: 30_000 },
+    );
 
     // ── After commit: stop number calling, emit ROUND_WON, notify ────────────
     nce.stop(roundId);
@@ -227,9 +234,7 @@ async function distributeWinnings(
       const winnerIds = new Set(winnersSnapshot.keys());
       for (const entry of entries) {
         if (!winnerIds.has(entry.player_id)) {
-          void CashbackService.maybeCreditCashback(
-            entry.player_id, 'bingo', stake, stake, roundId,
-          );
+          void CashbackService.maybeCreditCashback(entry.player_id, 'bingo', stake, stake, roundId);
         }
       }
     }
@@ -263,69 +268,78 @@ async function distributeWinnings(
     }
 
     // Telegram notifications (non-blocking)
-    import('../bot/notifications.js').then(async ({ notifyWin, announceWinnerPublicly }) => {
-      for (const w of winnersPayload) {
-        void notifyWin(w.playerId, w.amount, winnerCount);
-      }
-      // Public channel winner announcement
-      const calledCount = nce.calledSets.get(roundId)?.size
-        ?? (await prisma.calledNumber.count({ where: { round_id: roundId } }));
-      void announceWinnerPublicly(
-        winnersPayload.map(w => ({
-          username:      w.username,
-          amount:        w.amount,
-          cartelaNumber: w.cartelaNumber,
-        })),
-        round ? Number((round as any).stake) : 0,
-        totalDerash,
-        calledCount,
-      );
-    }).catch(() => {});
+    import('../bot/notifications.js')
+      .then(async ({ notifyWin, announceWinnerPublicly }) => {
+        for (const w of winnersPayload) {
+          void notifyWin(w.playerId, w.amount, winnerCount);
+        }
+        // Public channel winner announcement
+        const calledCount =
+          nce.calledSets.get(roundId)?.size ?? (await prisma.calledNumber.count({ where: { round_id: roundId } }));
+        void announceWinnerPublicly(
+          winnersPayload.map((w) => ({
+            username: w.username,
+            amount: w.amount,
+            cartelaNumber: w.cartelaNumber,
+          })),
+          round ? Number((round as any).stake) : 0,
+          totalDerash,
+          calledCount,
+        );
+      })
+      .catch(() => {});
 
     // ── Round bonus — refund one random cartela's stake (non-blocking) ────────
     void RoundBonusService.awardRoundBonus(roundId);
 
     // Auto-rejoin prompt — notify each player of the next pending round (non-blocking)
     setTimeout(() => {
-      import('../bot/notifications.js').then(async ({ notifyAutoRejoinPrompt }) => {
-        try {
-          const pendingRound = await prisma.gameRound.findFirst({
-            where: { status: 'pending' as any },
-            orderBy: { start_time: 'asc' },
-            select: { id: true },
-          });
-          if (!pendingRound) return;
-          for (const [playerId, { cartelaNumber }] of winnersSnapshot) {
-            void notifyAutoRejoinPrompt(playerId, cartelaNumber, pendingRound.id);
-          }
-          // Also prompt non-winners who played
-          const allEntries = await prisma.roundEntry.findMany({
-            where: { round_id: roundId, is_watching: false },
-            select: { player_id: true, cartela_number: true },
-          });
-          const alreadyNotified = new Set(winnersSnapshot.keys());
-          for (const entry of allEntries) {
-            if (!alreadyNotified.has(entry.player_id)) {
-              void notifyAutoRejoinPrompt(entry.player_id, entry.cartela_number, pendingRound.id);
-              alreadyNotified.add(entry.player_id);
+      import('../bot/notifications.js')
+        .then(async ({ notifyAutoRejoinPrompt }) => {
+          try {
+            const pendingRound = await prisma.gameRound.findFirst({
+              where: { status: 'pending' as any },
+              orderBy: { start_time: 'asc' },
+              select: { id: true },
+            });
+            if (!pendingRound) return;
+            for (const [playerId, { cartelaNumber }] of winnersSnapshot) {
+              void notifyAutoRejoinPrompt(playerId, cartelaNumber, pendingRound.id);
             }
+            // Also prompt non-winners who played
+            const allEntries = await prisma.roundEntry.findMany({
+              where: { round_id: roundId, is_watching: false },
+              select: { player_id: true, cartela_number: true },
+            });
+            const alreadyNotified = new Set(winnersSnapshot.keys());
+            for (const entry of allEntries) {
+              if (!alreadyNotified.has(entry.player_id)) {
+                void notifyAutoRejoinPrompt(entry.player_id, entry.cartela_number, pendingRound.id);
+                alreadyNotified.add(entry.player_id);
+              }
+            }
+          } catch {
+            /* non-fatal */
           }
-        } catch { /* non-fatal */ }
-      }).catch(() => {});
+        })
+        .catch(() => {});
     }, 6_000);
 
     // Replenish pending rounds — wait 5s so clients can see the winner screen first
     setTimeout(() => {
-      import('./round-scheduler.service.js').then(({ RoundScheduler, recordStakeEnded }) => {
-        // Record that this stake's round just ended so the cooldown kicks in
-        import('../lib/prisma.js').then(async ({ default: p }) => {
-          const r = await p.gameRound.findUnique({ where: { id: roundId }, select: { stake: true } });
-          if (r) recordStakeEnded(Number(r.stake));
-        }).catch(() => {});
-        void RoundScheduler.ensureRoundsExist();
-      }).catch(() => {});
+      import('./round-scheduler.service.js')
+        .then(({ RoundScheduler, recordStakeEnded }) => {
+          // Record that this stake's round just ended so the cooldown kicks in
+          import('../lib/prisma.js')
+            .then(async ({ default: p }) => {
+              const r = await p.gameRound.findUnique({ where: { id: roundId }, select: { stake: true } });
+              if (r) recordStakeEnded(Number(r.stake));
+            })
+            .catch(() => {});
+          void RoundScheduler.ensureRoundsExist();
+        })
+        .catch(() => {});
     }, 5_000);
-
   } catch (err) {
     console.error('[WinDetectionService] distribution error:', err);
     throw err;
@@ -345,10 +359,7 @@ export const WinDetectionService = {
     onRoundWonCb = cb;
   },
 
-  async validateClaim(
-    playerId: string,
-    roundId: string,
-  ): Promise<{ valid: boolean; reason?: string }> {
+  async validateClaim(playerId: string, roundId: string): Promise<{ valid: boolean; reason?: string }> {
     // ── Check existing claim window ──────────────────────────────────────────
     const existing = claimWindows.get(roundId);
 
@@ -399,18 +410,20 @@ export const WinDetectionService = {
       });
       calledSet = new Set(calledRows.map((c) => c.number));
     }
-    console.log(`[WinDetection] Checking player=${playerId} round=${roundId} cartelas=${cartelaNumbers} calledCount=${calledSet.size} source=${nceCalledSet ? 'nce-memory' : 'db'}`);
+    console.log(
+      `[WinDetection] Checking player=${playerId} round=${roundId} cartelas=${cartelaNumbers} calledCount=${calledSet.size} source=${nceCalledSet ? 'nce-memory' : 'db'}`,
+    );
 
     // 5. Check win using the round's actual winning_pattern
     const patterns = parseWinPatterns(round.winning_pattern ?? 'any_line');
 
     const findWinningCartela = (called: Set<number>): number | null => {
       for (const cartela of cartelas) {
-        const grid = (cartela.grid as unknown[]).map((v, i) =>
-          i === 12 ? 0 : typeof v === 'number' ? v : 0,
-        );
+        const grid = (cartela.grid as unknown[]).map((v, i) => (i === 12 ? 0 : typeof v === 'number' ? v : 0));
         const result = checkWin(grid, called, patterns);
-        console.log(`[WinDetection] cartela=${cartela.cartela_number} patterns=${JSON.stringify(patterns)} won=${result.won} winLine=${JSON.stringify(result.winningLine)}`);
+        console.log(
+          `[WinDetection] cartela=${cartela.cartela_number} patterns=${JSON.stringify(patterns)} won=${result.won} winLine=${JSON.stringify(result.winningLine)}`,
+        );
         if (result.won) return cartela.cartela_number;
       }
       return null;
@@ -450,7 +463,12 @@ export const WinDetectionService = {
         winners: new Map([[playerId, { cartelaNumber: winningCartelaNumber }]]),
         closing: false,
         timer: setTimeout(() => {
-          void distributeWinnings(roundId, claimWindows.get(roundId)?.winners ?? new Map([[playerId, { cartelaNumber: winningCartelaNumber! }]]));
+          // distributeWinnings logs + rethrows; swallow here to avoid unhandled rejections
+          // (distribution failures must not crash the process or reject the open claim window).
+          void distributeWinnings(
+            roundId,
+            claimWindows.get(roundId)?.winners ?? new Map([[playerId, { cartelaNumber: winningCartelaNumber }]]),
+          ).catch(() => {});
         }, windowMs),
       };
       claimWindows.set(roundId, newState);

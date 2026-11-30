@@ -73,7 +73,7 @@ export async function getAccessToken(): Promise<string> {
     throw new Error(`[Gregmorn] Auth login failed: ${res.status} ${await res.text()}`);
   }
 
-  const data = await res.json() as { accessToken: string };
+  const data = (await res.json()) as { accessToken: string };
   if (!data.accessToken) throw new Error('[Gregmorn] No accessToken in login response');
 
   // JWT payload to extract exp (fallback: 23h from now)
@@ -81,7 +81,9 @@ export async function getAccessToken(): Promise<string> {
   try {
     const payload = JSON.parse(Buffer.from(data.accessToken.split('.')[1]!, 'base64url').toString());
     if (payload.exp) expiresAt = payload.exp * 1000;
-  } catch { /* use fallback */ }
+  } catch {
+    /* use fallback */
+  }
 
   tokenCache = { accessToken: data.accessToken, expiresAt };
   console.log('[Gregmorn] Access token refreshed, expires:', new Date(expiresAt).toISOString());
@@ -100,10 +102,9 @@ export interface GregmornGame {
 
 export async function getGameCatalog(currency: string = GREGMORN_CURRENCY): Promise<GregmornGame[]> {
   const token = await getAccessToken();
-  const res = await fetch(
-    `${GREGMORN_OFFICE_URL}/users/${GREGMORN_USER_ID}/getUserGames/${currency}`,
-    { headers: { Authorization: `Bearer ${token}` } },
-  );
+  const res = await fetch(`${GREGMORN_OFFICE_URL}/users/${GREGMORN_USER_ID}/getUserGames/${currency}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
   if (!res.ok) {
     throw new Error(`[Gregmorn] getGameCatalog failed: ${res.status} ${await res.text()}`);
   }
@@ -167,7 +168,7 @@ export async function openGame(opts: OpenGameOptions): Promise<OpenGameResult> {
     body: rawBody,
   });
 
-  const data = await res.json() as {
+  const data = (await res.json()) as {
     status: string;
     error: string;
     content?: { game: { url: string }; gameRes: { sessionId: string } };
@@ -210,7 +211,7 @@ export async function getEtbToGameCurrencyRate(gameCurrency: string = GREGMORN_C
     const res = await fetch(
       `https://api.currencyfreaks.com/v2.0/rates/latest?apikey=${apiKey}&symbols=ETB,${gameCurrency}`,
     );
-    const data = await res.json() as { rates?: Record<string, string> };
+    const data = (await res.json()) as { rates?: Record<string, string> };
     const rates = data.rates ?? {};
 
     // CurrencyFreaks rates are relative to USD base

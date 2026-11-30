@@ -6,12 +6,12 @@ import crypto from 'node:crypto';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
-export const ASTECH_BASE_URL      = process.env['ASTECH_BASE_URL']      ?? 'https://astechapi.cloud';
-export const ASTECH_API_KEY       = process.env['ASTECH_API_KEY']       ?? '';
-export const ASTECH_SECRET_KEY    = process.env['ASTECH_SECRET_KEY']    ?? '';
-export const ASTECH_CURRENCY      = process.env['ASTECH_CURRENCY']      ?? 'USD';
-export const ASTECH_CALLBACK_URL  = process.env['ASTECH_CALLBACK_URL']  ?? '';
-export const ASTECH_EXIT_URL      = process.env['ASTECH_EXIT_URL']      ?? process.env['MINI_APP_URL'] ?? 'https://t.me/';
+export const ASTECH_BASE_URL = process.env['ASTECH_BASE_URL'] ?? 'https://astechapi.cloud';
+export const ASTECH_API_KEY = process.env['ASTECH_API_KEY'] ?? '';
+export const ASTECH_SECRET_KEY = process.env['ASTECH_SECRET_KEY'] ?? '';
+export const ASTECH_CURRENCY = process.env['ASTECH_CURRENCY'] ?? 'USD';
+export const ASTECH_CALLBACK_URL = process.env['ASTECH_CALLBACK_URL'] ?? '';
+export const ASTECH_EXIT_URL = process.env['ASTECH_EXIT_URL'] ?? process.env['MINI_APP_URL'] ?? 'https://t.me/';
 
 // ─── HMAC-SHA256 helpers ──────────────────────────────────────────────────────
 
@@ -30,10 +30,7 @@ export function verifySignature(rawBody: string, signature: string): boolean {
   if (!signature) return false;
   const expected = signBody(rawBody);
   try {
-    return crypto.timingSafeEqual(
-      Buffer.from(expected, 'hex'),
-      Buffer.from(signature.toLowerCase(), 'hex'),
-    );
+    return crypto.timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(signature.toLowerCase(), 'hex'));
   } catch {
     return false;
   }
@@ -52,14 +49,14 @@ async function astechRequest<T>(path: string, payload: object | null = null): Pr
   const res = await fetch(`${ASTECH_BASE_URL}${path}`, {
     method: payload === null ? 'GET' : 'POST',
     headers: {
-      'X-Api-Key':      ASTECH_API_KEY,
-      'X-Signature':    signature,
-      'Content-Type':   'application/json',
+      'X-Api-Key': ASTECH_API_KEY,
+      'X-Signature': signature,
+      'Content-Type': 'application/json',
     },
     ...(payload === null ? {} : { body }),
   });
 
-  const json = await res.json() as { status: string; error: string; content: T };
+  const json = (await res.json()) as { status: string; error: string; content: T };
   if (json.status !== 'success') {
     throw new Error(`[ASTech] ${path} failed: ${json.error || 'unknown error'}`);
   }
@@ -69,11 +66,11 @@ async function astechRequest<T>(path: string, payload: object | null = null): Pr
 // ─── Game Catalog ─────────────────────────────────────────────────────────────
 
 export interface ASTechGame {
-  gameId:     string;
-  title:      string;
-  provider:   string;
-  category:   string;
-  imageUrl:   string;
+  gameId: string;
+  title: string;
+  provider: string;
+  category: string;
+  imageUrl: string;
   currencies: string[];
 }
 
@@ -86,11 +83,13 @@ export interface ASTechCatalogContent {
  * Fetch the full game catalogue for your account.
  * Cache on your side and refresh a few times per day.
  */
-export async function getGameCatalog(filters: {
-  currency?: string;
-  provider?: string;
-  category?: string;
-} = {}): Promise<ASTechGame[]> {
+export async function getGameCatalog(
+  filters: {
+    currency?: string;
+    provider?: string;
+    category?: string;
+  } = {},
+): Promise<ASTechGame[]> {
   const payload = { currency: ASTECH_CURRENCY, ...filters };
   const content = await astechRequest<ASTechCatalogContent>('/api/public/v1/games', payload);
   return content.games ?? [];
@@ -100,23 +99,23 @@ export async function getGameCatalog(filters: {
 
 export interface OpenSessionOptions {
   playerLogin: string;
-  gameId:      string;
-  currency?:   string;
-  language?:   string;
-  exitUrl?:    string;
+  gameId: string;
+  currency?: string;
+  language?: string;
+  exitUrl?: string;
 }
 
 export interface OpenSessionResult {
-  sessionId:   string;
-  gameUrl:     string;
-  directUrl:   string;
-  branded:     boolean;
-  mode:        string;
-  demo:        boolean;
-  category:    string;
-  embeddable:  boolean;
-  singleUse:   boolean;
-  expiresIn:   number;
+  sessionId: string;
+  gameUrl: string;
+  directUrl: string;
+  branded: boolean;
+  mode: string;
+  demo: boolean;
+  category: string;
+  embeddable: boolean;
+  singleUse: boolean;
+  expiresIn: number;
 }
 
 /**
@@ -124,19 +123,13 @@ export interface OpenSessionResult {
  * Returns the single-use gameUrl (valid ~5 min) — call on every launch, never cache.
  */
 export async function openSession(opts: OpenSessionOptions): Promise<OpenSessionResult> {
-  const {
-    playerLogin,
-    gameId,
-    currency  = ASTECH_CURRENCY,
-    language  = 'en',
-    exitUrl   = ASTECH_EXIT_URL,
-  } = opts;
+  const { playerLogin, gameId, currency = ASTECH_CURRENCY, language = 'en', exitUrl = ASTECH_EXIT_URL } = opts;
 
   return astechRequest<OpenSessionResult>('/api/public/v1/session/open', {
     player_login: playerLogin,
-    game_id:      gameId,
+    game_id: gameId,
     currency,
     language,
-    exit_url:     exitUrl,
+    exit_url: exitUrl,
   });
 }

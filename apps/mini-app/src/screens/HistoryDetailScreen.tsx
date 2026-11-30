@@ -40,10 +40,20 @@ export default function HistoryDetailScreen() {
 
   return (
     <div style={{ background: 'linear-gradient(180deg, #0e0b25 0%, #0c0a1e 100%)', minHeight: '100dvh' }}>
-      <div style={{ background: 'linear-gradient(135deg, #241548 0%, #17102f 100%)', padding: '16px 16px 20px', borderBottom: '1px solid rgba(124,58,237,0.2)' }}>
+      <div
+        style={{
+          background: 'linear-gradient(135deg, #241548 0%, #17102f 100%)',
+          padding: '16px 16px 20px',
+          borderBottom: '1px solid rgba(124,58,237,0.2)',
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ cursor: 'pointer', fontSize: 18, color: '#c4b5fd' }} onClick={() => navigate(-1)}>←</span>
-          <span style={{ fontWeight: 700, fontSize: 17, color: '#f1f5f9' }}>ጨዋታ #{detail.gameId.slice(-6).toUpperCase()}</span>
+          <span style={{ cursor: 'pointer', fontSize: 18, color: '#c4b5fd' }} onClick={() => navigate(-1)}>
+            ←
+          </span>
+          <span style={{ fontWeight: 700, fontSize: 17, color: '#f1f5f9' }}>
+            ጨዋታ #{detail.gameId.slice(-6).toUpperCase()}
+          </span>
         </div>
         <div style={{ marginTop: 8, display: 'flex', gap: 20, fontSize: 13 }}>
           <div>
@@ -69,10 +79,28 @@ export default function HistoryDetailScreen() {
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.45)', marginBottom: 8, fontWeight: 600 }}>
             ካርቴላ #{detail.cartelaNumber}
           </div>
-          <div style={{ background: '#171130', borderRadius: 16, overflow: 'hidden', border: '1px solid rgba(124,58,237,0.2)' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', background: 'linear-gradient(135deg, #7c3aed, #e040fb)' }}>
+          <div
+            style={{
+              background: '#171130',
+              borderRadius: 16,
+              overflow: 'hidden',
+              border: '1px solid rgba(124,58,237,0.2)',
+            }}
+          >
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(5, 1fr)',
+                background: 'linear-gradient(135deg, #7c3aed, #e040fb)',
+              }}
+            >
               {COLS.map((c) => (
-                <div key={c} style={{ textAlign: 'center', color: '#fff', fontWeight: 900, padding: '10px 0', fontSize: 18 }}>{c}</div>
+                <div
+                  key={c}
+                  style={{ textAlign: 'center', color: '#fff', fontWeight: 900, padding: '10px 0', fontSize: 18 }}
+                >
+                  {c}
+                </div>
               ))}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 2, padding: 4 }}>
@@ -87,12 +115,16 @@ export default function HistoryDetailScreen() {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-            background: isFree ? '#f5c518' : marked ? '#7c3aed' : '#241548',
+                      background: isFree ? '#f5c518' : marked ? '#7c3aed' : '#241548',
                       color: isFree ? '#1a1030' : marked ? '#fff' : '#c4b5fd',
                       borderRadius: 6,
                       fontWeight: marked ? 700 : 400,
                       fontSize: 14,
-                      border: isFree ? '2px solid #ffd54f' : marked ? '1px solid rgba(167,139,250,0.6)' : '1px solid rgba(124,58,237,0.25)',
+                      border: isFree
+                        ? '2px solid #ffd54f'
+                        : marked
+                          ? '1px solid rgba(167,139,250,0.6)'
+                          : '1px solid rgba(124,58,237,0.25)',
                     }}
                   >
                     {isFree ? '★' : val}

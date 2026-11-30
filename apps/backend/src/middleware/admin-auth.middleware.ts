@@ -34,11 +34,7 @@ function getAdminJwtSecret(): string | undefined {
  * (falling back to JWT_SECRET), and attaches `{ adminId, role }` to
  * `req.admin`. Returns 401 on any failure.
  */
-export function jwtAdminMiddleware(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
+export function jwtAdminMiddleware(req: Request, res: Response, next: NextFunction): void {
   // Accept token from Authorization header OR HttpOnly cookie
   let token: string | undefined;
 
@@ -79,11 +75,7 @@ export function jwtAdminMiddleware(
  * Middleware that requires the authenticated admin to have `super_admin` role.
  * Must be used after `jwtAdminMiddleware`.
  */
-export function requireSuperAdmin(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
+export function requireSuperAdmin(req: Request, res: Response, next: NextFunction): void {
   if (req.admin?.role !== 'super_admin') {
     res.status(403).json({ error: 'FORBIDDEN', message: 'Super admin role required' });
     return;

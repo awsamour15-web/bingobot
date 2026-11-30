@@ -36,9 +36,9 @@ router.get('/games', async (req: Request, res: Response): Promise<void> => {
 router.post('/launch', async (req: Request, res: Response): Promise<void> => {
   const playerId = req.player!.playerId;
   const { gameId, currency, language } = req.body as {
-    gameId?:    string;
-    currency?:  string;
-    language?:  string;
+    gameId?: string;
+    currency?: string;
+    language?: string;
   };
 
   if (!gameId) {
@@ -47,7 +47,7 @@ router.post('/launch', async (req: Request, res: Response): Promise<void> => {
   }
 
   const player = await prisma.player.findUnique({
-    where:  { id: playerId },
+    where: { id: playerId },
     select: { username: true, is_suspended: true },
   });
 
@@ -63,7 +63,7 @@ router.post('/launch', async (req: Request, res: Response): Promise<void> => {
 
   try {
     const session = await openSession({
-      playerLogin: playerId,          // use internal player UUID as the provider login
+      playerLogin: playerId, // use internal player UUID as the provider login
       gameId,
       currency: currency ?? ASTECH_CURRENCY,
       language: language ?? 'en',
@@ -74,25 +74,27 @@ router.post('/launch', async (req: Request, res: Response): Promise<void> => {
     try {
       const catalog = await getGameCatalog({ currency: currency ?? ASTECH_CURRENCY });
       gameTitle = catalog.find((g) => g.gameId === gameId)?.title ?? gameId;
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
 
     await prisma.asTechSession.create({
       data: {
-        player_id:    playerId,
-        session_id:   session.sessionId,
-        game_id:      gameId,
-        game_title:   gameTitle,
-        currency:     currency ?? ASTECH_CURRENCY,
+        player_id: playerId,
+        session_id: session.sessionId,
+        game_id: gameId,
+        game_title: gameTitle,
+        currency: currency ?? ASTECH_CURRENCY,
         player_login: playerId,
-        embeddable:   session.embeddable,
-        status:       'active',
+        embeddable: session.embeddable,
+        status: 'active',
       },
     });
 
     res.json({
-      sessionId:  session.sessionId,
-      gameUrl:    session.gameUrl,
-      directUrl:  session.directUrl,
+      sessionId: session.sessionId,
+      gameUrl: session.gameUrl,
+      directUrl: session.directUrl,
       embeddable: session.embeddable,
       gameTitle,
     });
@@ -109,22 +111,24 @@ router.get('/sessions', async (req: Request, res: Response): Promise<void> => {
   const playerId = req.player!.playerId;
 
   const sessions = await prisma.asTechSession.findMany({
-    where:   { player_id: playerId },
+    where: { player_id: playerId },
     orderBy: { created_at: 'desc' },
-    take:    20,
+    take: 20,
   });
 
-  res.json(sessions.map((s) => ({
-    id:         s.id,
-    sessionId:  s.session_id,
-    gameId:     s.game_id,
-    gameTitle:  s.game_title,
-    currency:   s.currency,
-    embeddable: s.embeddable,
-    status:     s.status,
-    createdAt:  s.created_at.toISOString(),
-    closedAt:   s.closed_at?.toISOString() ?? null,
-  })));
+  res.json(
+    sessions.map((s) => ({
+      id: s.id,
+      sessionId: s.session_id,
+      gameId: s.game_id,
+      gameTitle: s.game_title,
+      currency: s.currency,
+      embeddable: s.embeddable,
+      status: s.status,
+      createdAt: s.created_at.toISOString(),
+      closedAt: s.closed_at?.toISOString() ?? null,
+    })),
+  );
 });
 
 export default router;

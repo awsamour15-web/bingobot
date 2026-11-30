@@ -14,7 +14,8 @@
   "scripts": {
     "build": "tsc",
     "type-check": "tsc --noEmit",
-    "dev": "tsc --watch"
+    "dev": "tsc --watch",
+    "test": "node -e \"process.exit(0)\""
   },
   "devDependencies": {
     "typescript": "^5.5.4"

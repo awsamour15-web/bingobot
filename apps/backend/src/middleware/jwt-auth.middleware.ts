@@ -56,11 +56,7 @@ declare global {
  * this ensures suspension takes effect immediately without waiting for the
  * token to expire (up to 24h).
  */
-export async function jwtAuthMiddleware(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
+export async function jwtAuthMiddleware(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers['authorization'];
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {

@@ -58,11 +58,7 @@ router.post('/login', loginRateLimiter, async (req: Request, res: Response): Pro
     return;
   }
 
-  const token = jwt.sign(
-    { adminId: admin.id, role: admin.role },
-    jwtSecret,
-    { expiresIn: '8h' },
-  );
+  const token = jwt.sign({ adminId: admin.id, role: admin.role }, jwtSecret, { expiresIn: '8h' });
 
   // Set token as HttpOnly cookie (prevents XSS token theft)
   res.cookie('adminToken', token, {

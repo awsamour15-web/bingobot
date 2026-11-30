@@ -4,23 +4,27 @@ import { GLOBAL_CSS, DarkToggle, CustomIcon } from './ui';
 import { useTheme } from './ThemeContext';
 import type { IconName } from './ui';
 
-interface NavItem { to: string; label: string; icon: IconName }
+interface NavItem {
+  to: string;
+  label: string;
+  icon: IconName;
+}
 
 const navItems: NavItem[] = [
-  { to: '/dashboard', label: 'Overview',    icon: 'dashboard'   },
-  { to: '/players',   label: 'Players',     icon: 'players'     },
-  { to: '/bonus',     label: 'Bonus',       icon: 'bonus'       },
-  { to: '/games',     label: 'Games',       icon: 'ticket'      },
-  { to: '/astech',    label: 'AS Tech API', icon: 'ticket'      },
-  { to: '/finance',   label: 'Finance',     icon: 'finance'     },
-  { to: '/agents',    label: 'Agents',      icon: 'agents'      },
-  { to: '/cashiers',  label: 'Cashiers',    icon: 'agents'      },
+  { to: '/dashboard', label: 'Overview', icon: 'dashboard' },
+  { to: '/players', label: 'Players', icon: 'players' },
+  { to: '/bonus', label: 'Bonus', icon: 'bonus' },
+  { to: '/games', label: 'Games', icon: 'ticket' },
+  { to: '/astech', label: 'AS Tech API', icon: 'ticket' },
+  { to: '/finance', label: 'Finance', icon: 'finance' },
+  { to: '/agents', label: 'Agents', icon: 'agents' },
+  { to: '/cashiers', label: 'Cashiers', icon: 'agents' },
   { to: '/deposit-accounts', label: 'Deposit Accounts', icon: 'finance' },
-  { to: '/promotions',label: 'Promotions',  icon: 'promotions'  },
-  { to: '/cartelas',    label: 'Cartelas',     icon: 'cartelas'    },
-  { to: '/mock-players', label: 'Mock Players', icon: 'players'     },
-  { to: '/storage',   label: 'Storage',     icon: 'settings'    },
-  { to: '/settings',  label: 'Settings',    icon: 'settings'    },
+  { to: '/promotions', label: 'Promotions', icon: 'promotions' },
+  { to: '/cartelas', label: 'Cartelas', icon: 'cartelas' },
+  { to: '/mock-players', label: 'Mock Players', icon: 'players' },
+  { to: '/storage', label: 'Storage', icon: 'settings' },
+  { to: '/settings', label: 'Settings', icon: 'settings' },
 ];
 
 export function Layout() {
@@ -35,7 +39,9 @@ export function Layout() {
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh' }}>
-      <style>{GLOBAL_CSS}{`
+      <style>
+        {GLOBAL_CSS}
+        {`
         :root {
           --sidebar-w: 240px;
           --topbar-h: 60px;
@@ -224,7 +230,8 @@ export function Layout() {
           .hamburger { display: flex; }
           .overlay.open { display: block; }
         }
-      `}</style>
+      `}
+      </style>
 
       {/* Sidebar */}
       <aside className={`sidebar${menuOpen ? ' open' : ''}`}>
@@ -255,11 +262,19 @@ export function Layout() {
 
         <div className="sidebar-footer">
           <button className="logout-btn" onClick={handleLogout}>
-            <span style={{
-              width: 32, height: 32, borderRadius: 8,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'rgba(148,163,184,0.08)', fontSize: 14, flexShrink: 0,
-            }}>
+            <span
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(148,163,184,0.08)',
+                fontSize: 14,
+                flexShrink: 0,
+              }}
+            >
               ⎋
             </span>
             Sign out
@@ -280,7 +295,12 @@ export function Layout() {
         </span>
         <span className="topbar-spacer" />
         <span className="topbar-date">
-          {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+          {new Date().toLocaleDateString('en-US', {
+            weekday: 'short',
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          })}
         </span>
         <DarkToggle dark={theme === 'dark'} onToggle={toggle} />
       </header>

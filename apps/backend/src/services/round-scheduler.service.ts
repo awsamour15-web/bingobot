@@ -42,9 +42,14 @@ async function getAutoRoundStakes(): Promise<number[]> {
   if (!botEnabled) return stakes;
 
   const botRaw = await getConfigOrDefault('mock_bot_stakes', '10,20,50');
-  const botStakes = [...new Set(
-    botRaw.split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => Number.isFinite(n) && n > 0),
-  )].sort((a, b) => a - b);
+  const botStakes = [
+    ...new Set(
+      botRaw
+        .split(',')
+        .map((s) => parseInt(s.trim(), 10))
+        .filter((n) => Number.isFinite(n) && n > 0),
+    ),
+  ].sort((a, b) => a - b);
   if (botStakes.length === 0) return stakes;
 
   const joined = stakes.filter((s) => botStakes.includes(s));
@@ -52,7 +57,7 @@ async function getAutoRoundStakes(): Promise<number[]> {
 
   console.warn(
     `[Scheduler] auto_round_stakes [${stakes.join(',')}] and mock_bot_stakes [${botStakes.join(',')}] ` +
-    `do not overlap — using bot stakes [${botStakes.join(',')}]`,
+      `do not overlap — using bot stakes [${botStakes.join(',')}]`,
   );
   return botStakes;
 }
@@ -76,12 +81,16 @@ setInterval(async () => {
   if (stuckRoundTicks.size === 0) return;
   try {
     const activeIds = new Set(
-      (await prisma.gameRound.findMany({ where: { status: GameStatus.active }, select: { id: true } })).map(r => r.id)
+      (await prisma.gameRound.findMany({ where: { status: GameStatus.active }, select: { id: true } })).map(
+        (r) => r.id,
+      ),
     );
     for (const id of stuckRoundTicks.keys()) {
       if (!activeIds.has(id)) stuckRoundTicks.delete(id);
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }, 10 * 60_000).unref();
 
 export const RoundScheduler = {
@@ -186,7 +195,9 @@ export const RoundScheduler = {
 
         const ticks = (stuckRoundTicks.get(round.id) ?? 0) + 1;
         stuckRoundTicks.set(round.id, ticks);
-        console.log(`[Scheduler] Timer-less active round ${round.id} (stake=${round.stake}, stale=${isStale}, stuck_ticks=${ticks})`);
+        console.log(
+          `[Scheduler] Timer-less active round ${round.id} (stake=${round.stake}, stale=${isStale}, stuck_ticks=${ticks})`,
+        );
 
         if (ticks >= STUCK_TICK_THRESHOLD) {
           console.warn(`[Scheduler] Round ${round.id} stuck for ${ticks} ticks — force-voiding`);
@@ -252,7 +263,9 @@ export const RoundScheduler = {
               where: { id: round.id },
               data: { status: GameStatus.void, ended_at: new Date() },
             });
-            console.log(`[Scheduler] Voided round ${round.id} (only ${round._count.round_entries} player(s), need >=${minPlayers})`);
+            console.log(
+              `[Scheduler] Voided round ${round.id} (only ${round._count.round_entries} player(s), need >=${minPlayers})`,
+            );
             stakeLastEndedAt.set(stake, Date.now());
             needsReplenish = true;
           } catch (err) {
@@ -264,11 +277,15 @@ export const RoundScheduler = {
             where: { status: GameStatus.active, stake },
           });
           if (existingActive) {
-            console.log(`[Scheduler] Skipping start of ${round.id} — active round ${existingActive.id} already exists for stake=${stake}`);
-            await prisma.gameRound.update({
-              where: { id: round.id },
-              data: { status: GameStatus.void, ended_at: new Date() },
-            }).catch(() => {});
+            console.log(
+              `[Scheduler] Skipping start of ${round.id} — active round ${existingActive.id} already exists for stake=${stake}`,
+            );
+            await prisma.gameRound
+              .update({
+                where: { id: round.id },
+                data: { status: GameStatus.void, ended_at: new Date() },
+              })
+              .catch(() => {});
             continue;
           }
 
@@ -326,11 +343,14 @@ export const RoundScheduler = {
 
       // Check if a jackpot round already exists today (any status)
       const startOfDay = new Date(todayStr + 'T00:00:00.000Z');
-      const endOfDay   = new Date(todayStr + 'T23:59:59.999Z');
-      const existing   = await prisma.gameRound.findFirst({
+      const endOfDay = new Date(todayStr + 'T23:59:59.999Z');
+      const existing = await prisma.gameRound.findFirst({
         where: { stake, start_time: { gte: startOfDay, lte: endOfDay } },
       });
-      if (existing) { lastJackpotDate = todayStr; return; }
+      if (existing) {
+        lastJackpotDate = todayStr;
+        return;
+      }
 
       const startTime = new Date(Date.now() + LEAD_TIME_MS);
       const round = await prisma.gameRound.create({
@@ -349,9 +369,11 @@ export const RoundScheduler = {
       console.log(`[Scheduler] 🏆 Jackpot round ${round.id} | stake=${stake} Birr | starts=${startTime.toISOString()}`);
 
       // Announce in the channel
-      import('../bot/notifications.js').then(async ({ tryBroadcastJackpot }) => {
-        if (tryBroadcastJackpot) void tryBroadcastJackpot(stake);
-      }).catch(() => {});
+      import('../bot/notifications.js')
+        .then(async ({ tryBroadcastJackpot }) => {
+          if (tryBroadcastJackpot) void tryBroadcastJackpot(stake);
+        })
+        .catch(() => {});
 
       if (RoundScheduler._onRoundsReplenished) RoundScheduler._onRoundsReplenished();
     } catch (err) {
@@ -359,7 +381,8 @@ export const RoundScheduler = {
     }
   },
 
-  async ensureRoundsExist(): Promise<void> {    if (ensureLock) return;
+  async ensureRoundsExist(): Promise<void> {
+    if (ensureLock) return;
     ensureLock = true;
     try {
       const [pendingRounds, activeRounds] = await Promise.all([
@@ -436,7 +459,9 @@ export const RoundScheduler = {
               winning_pattern,
             },
           });
-          console.log(`[Scheduler] Created round ${round.id} | stake=${stake} Birr | starts=${startTime.toISOString()}`);
+          console.log(
+            `[Scheduler] Created round ${round.id} | stake=${stake} Birr | starts=${startTime.toISOString()}`,
+          );
           if (RoundScheduler._onRoundsReplenished) RoundScheduler._onRoundsReplenished();
           void MockPlayerBotService.onRoundPending(round.id);
         } catch (err: unknown) {

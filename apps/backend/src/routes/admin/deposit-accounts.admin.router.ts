@@ -23,7 +23,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     res.status(400).json({ error: 'BAD_REQUEST', message: 'bank is required' });
     return;
   }
-  if (!ALLOWED_BANKS.includes(bank.trim() as typeof ALLOWED_BANKS[number])) {
+  if (!ALLOWED_BANKS.includes(bank.trim() as (typeof ALLOWED_BANKS)[number])) {
     res.status(400).json({ error: 'INVALID_BANK', message: 'Only Telebirr and CBE Birr accounts are accepted.' });
     return;
   }
@@ -40,13 +40,18 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
 // PATCH /api/admin/deposit-accounts/:id
 router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
   const id = req.params['id'] as string;
-  const { phone, name, bank, is_active } = req.body as { phone?: string; name?: string; bank?: string; is_active?: boolean };
+  const { phone, name, bank, is_active } = req.body as {
+    phone?: string;
+    name?: string;
+    bank?: string;
+    is_active?: boolean;
+  };
 
   const data: Record<string, unknown> = {};
   if (phone !== undefined) data['phone'] = phone.trim();
   if (name !== undefined) data['name'] = name.trim();
   if (bank !== undefined) {
-    if (!ALLOWED_BANKS.includes(bank.trim() as typeof ALLOWED_BANKS[number])) {
+    if (!ALLOWED_BANKS.includes(bank.trim() as (typeof ALLOWED_BANKS)[number])) {
       res.status(400).json({ error: 'INVALID_BANK', message: 'Only Telebirr and CBE Birr accounts are accepted.' });
       return;
     }

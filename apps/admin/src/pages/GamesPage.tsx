@@ -1,8 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  Alert, Btn, Card, CardHeader,
-  PageHeader, Table, Td, Th, TrEmpty, TrLoading,
-} from '../components/ui';
+import { Alert, Btn, Card, CardHeader, PageHeader, Table, Td, Th, TrEmpty, TrLoading } from '../components/ui';
 import { getGamesStats } from '../lib/api';
 import type { GameStat, GameTx, GamesStatsResponse } from '../lib/api';
 
@@ -13,12 +10,15 @@ function fmt(n: number) {
 function ProfitCell({ profit }: { profit: number }) {
   const positive = profit >= 0;
   return (
-    <span style={{
-      fontWeight: 700,
-      color: positive ? '#4ade80' : '#f87171',
-      fontVariantNumeric: 'tabular-nums',
-    }}>
-      {positive ? '+' : ''}{fmt(profit)}
+    <span
+      style={{
+        fontWeight: 700,
+        color: positive ? '#4ade80' : '#f87171',
+        fontVariantNumeric: 'tabular-nums',
+      }}
+    >
+      {positive ? '+' : ''}
+      {fmt(profit)}
     </span>
   );
 }
@@ -44,11 +44,21 @@ function TransactionsTable({ txs, loading }: { txs: GameTx[]; loading: boolean }
         ) : (
           txs.map((tx) => (
             <tr key={tx.id}>
-              <Td mono muted>{String(tx.id).slice(0, 12)}…</Td>
-              <Td right muted>{tx.players}</Td>
-              <Td right mono>{fmt(tx.totalBet)}</Td>
-              <Td right mono style={{ color: '#f87171' }}>{fmt(tx.paid)}</Td>
-              <Td right><ProfitCell profit={tx.profit} /></Td>
+              <Td mono muted>
+                {String(tx.id).slice(0, 12)}…
+              </Td>
+              <Td right muted>
+                {tx.players}
+              </Td>
+              <Td right mono>
+                {fmt(tx.totalBet)}
+              </Td>
+              <Td right mono style={{ color: '#f87171' }}>
+                {fmt(tx.paid)}
+              </Td>
+              <Td right>
+                <ProfitCell profit={tx.profit} />
+              </Td>
               <Td muted>{new Date(tx.date).toLocaleString()}</Td>
             </tr>
           ))
@@ -76,9 +86,11 @@ export function GamesPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  const bingoGame: GameStat | undefined = data?.games.find(g => g.key === 'bingo');
+  const bingoGame: GameStat | undefined = data?.games.find((g) => g.key === 'bingo');
   const txs: GameTx[] = data?.transactions['bingo'] ?? [];
 
   return (
@@ -96,30 +108,46 @@ export function GamesPage() {
 
       {/* Bingo summary bar */}
       {!loading && bingoGame && (
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-          gap: 12,
-          marginBottom: 20,
-        }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+            gap: 12,
+            marginBottom: 20,
+          }}
+        >
           {[
-            { label: 'Total Rounds',   value: bingoGame.totalRounds.toLocaleString(), color: 'var(--c-text)' },
-            { label: 'Total Bets In',  value: fmt(bingoGame.totalBets) + ' ETB',      color: 'var(--c-text)' },
-            { label: 'Total Paid Out', value: fmt(bingoGame.totalPaid) + ' ETB',      color: '#f87171' },
-            { label: 'Net Profit',     value: (bingoGame.profit >= 0 ? '+' : '') + fmt(bingoGame.profit) + ' ETB', color: bingoGame.profit >= 0 ? '#4ade80' : '#f87171' },
+            { label: 'Total Rounds', value: bingoGame.totalRounds.toLocaleString(), color: 'var(--c-text)' },
+            { label: 'Total Bets In', value: fmt(bingoGame.totalBets) + ' ETB', color: 'var(--c-text)' },
+            { label: 'Total Paid Out', value: fmt(bingoGame.totalPaid) + ' ETB', color: '#f87171' },
+            {
+              label: 'Net Profit',
+              value: (bingoGame.profit >= 0 ? '+' : '') + fmt(bingoGame.profit) + ' ETB',
+              color: bingoGame.profit >= 0 ? '#4ade80' : '#f87171',
+            },
           ].map((s) => (
-            <div key={s.label} style={{
-              background: 'var(--c-bg-card)',
-              border: '1px solid var(--c-border)',
-              borderRadius: 12,
-              padding: '14px 18px',
-            }}>
-              <div style={{ fontSize: 10, color: 'var(--c-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>
+            <div
+              key={s.label}
+              style={{
+                background: 'var(--c-bg-card)',
+                border: '1px solid var(--c-border)',
+                borderRadius: 12,
+                padding: '14px 18px',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 10,
+                  color: 'var(--c-muted)',
+                  fontWeight: 600,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.08em',
+                  marginBottom: 4,
+                }}
+              >
                 {s.label}
               </div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: s.color, letterSpacing: '-0.03em' }}>
-                {s.value}
-              </div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: s.color, letterSpacing: '-0.03em' }}>{s.value}</div>
             </div>
           ))}
         </div>

@@ -23,31 +23,38 @@ import StoragePage from './pages/StoragePage';
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ThemeProvider>
-    <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
-          <Route index element={<Navigate to="/dashboard" replace />} />
-          <Route path="dashboard" element={<DashboardPage />} />
-          <Route path="players" element={<PlayersPage />} />
-          <Route path="players/:id" element={<PlayersPage />} />
-          <Route path="bonus" element={<BonusPage />} />
-          <Route path="games" element={<GamesPage />} />
-          <Route path="astech" element={<AsTechPage />} />
-          <Route path="finance" element={<FinancePage />} />
-          <Route path="deposits" element={<Navigate to="/finance" replace />} />
-          <Route path="withdrawals" element={<Navigate to="/finance" replace />} />
-          <Route path="agents" element={<AgentsPage />} />
-          <Route path="promotions" element={<PromotionsPage />} />
-          <Route path="cartelas" element={<CartelasPage />} />
-          <Route path="mock-players" element={<MockPlayersPage />} />
-          <Route path="cashiers" element={<CashiersPage />} />
-          <Route path="deposit-accounts" element={<DepositAccountsPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="storage" element={<StoragePage />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <Layout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<Navigate to="/dashboard" replace />} />
+            <Route path="dashboard" element={<DashboardPage />} />
+            <Route path="players" element={<PlayersPage />} />
+            <Route path="players/:id" element={<PlayersPage />} />
+            <Route path="bonus" element={<BonusPage />} />
+            <Route path="games" element={<GamesPage />} />
+            <Route path="astech" element={<AsTechPage />} />
+            <Route path="finance" element={<FinancePage />} />
+            <Route path="deposits" element={<Navigate to="/finance" replace />} />
+            <Route path="withdrawals" element={<Navigate to="/finance" replace />} />
+            <Route path="agents" element={<AgentsPage />} />
+            <Route path="promotions" element={<PromotionsPage />} />
+            <Route path="cartelas" element={<CartelasPage />} />
+            <Route path="mock-players" element={<MockPlayersPage />} />
+            <Route path="cashiers" element={<CashiersPage />} />
+            <Route path="deposit-accounts" element={<DepositAccountsPage />} />
+            <Route path="settings" element={<SettingsPage />} />
+            <Route path="storage" element={<StoragePage />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
     </ThemeProvider>
-  </React.StrictMode>
+  </React.StrictMode>,
 );

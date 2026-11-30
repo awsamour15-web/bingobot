@@ -94,7 +94,9 @@ describe('Property 1: Content length validation is consistent', () => {
     fc.assert(
       fc.property(titleArb, fc.string({ minLength: 1, maxLength: 100 }), (title, baseString) => {
         // Construct a string that is exactly MAX_TEXT_LENGTH + 1 characters
-        const text_content = baseString.repeat(Math.ceil((MAX_TEXT_LENGTH + 1) / baseString.length)).slice(0, MAX_TEXT_LENGTH + 1);
+        const text_content = baseString
+          .repeat(Math.ceil((MAX_TEXT_LENGTH + 1) / baseString.length))
+          .slice(0, MAX_TEXT_LENGTH + 1);
 
         const result = validatePromotionContent({
           title,
@@ -113,7 +115,9 @@ describe('Property 1: Content length validation is consistent', () => {
     fc.assert(
       fc.property(titleArb, fc.string({ minLength: 1, maxLength: 100 }), (title, baseString) => {
         // Construct a string that is exactly MAX_TEXT_LENGTH characters
-        const text_content = baseString.repeat(Math.ceil(MAX_TEXT_LENGTH / baseString.length)).slice(0, MAX_TEXT_LENGTH);
+        const text_content = baseString
+          .repeat(Math.ceil(MAX_TEXT_LENGTH / baseString.length))
+          .slice(0, MAX_TEXT_LENGTH);
 
         const result = validatePromotionContent({
           title,
@@ -152,7 +156,7 @@ describe('Property 1: Content length validation is consistent', () => {
 
   it('the boundary at 4096 is exact: 4096 passes, 4097 fails', () => {
     const title = 'Test Promotion';
-    
+
     // Test at boundary
     const atBoundary = 'a'.repeat(MAX_TEXT_LENGTH);
     const resultAtBoundary = validatePromotionContent({

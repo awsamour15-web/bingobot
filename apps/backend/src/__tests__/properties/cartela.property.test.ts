@@ -40,29 +40,26 @@ describe('Property 3: Available Cartelas Exclude Taken Ones', () => {
           }
 
           return true;
-        }
+        },
       ),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 
   it('available list + taken list together always equal the full 1-272 range', () => {
     fc.assert(
-      fc.property(
-        fc.array(fc.integer({ min: 1, max: 272 }), { maxLength: 272 }),
-        (takenNumbers) => {
-          const takenSet = new Set(takenNumbers);
-          const available = getAvailableCartelas(takenNumbers);
-          const combined = new Set([...takenSet, ...available]);
+      fc.property(fc.array(fc.integer({ min: 1, max: 272 }), { maxLength: 272 }), (takenNumbers) => {
+        const takenSet = new Set(takenNumbers);
+        const available = getAvailableCartelas(takenNumbers);
+        const combined = new Set([...takenSet, ...available]);
 
-          // Union must cover exactly 1–272
-          for (let n = 1; n <= 272; n++) {
-            if (!combined.has(n)) return false;
-          }
-          return combined.size === 272;
+        // Union must cover exactly 1–272
+        for (let n = 1; n <= 272; n++) {
+          if (!combined.has(n)) return false;
         }
-      ),
-      { numRuns: 100 }
+        return combined.size === 272;
+      }),
+      { numRuns: 100 },
     );
   });
 });
@@ -77,10 +74,7 @@ import { InsufficientFundsError } from '../../services/wallet.service.js';
  * Pure mirror of the balance-check logic inside WalletService.debit.
  * Returns the error that would be thrown, or null if the debit would succeed.
  */
-function simulateDebit(
-  balance: number,
-  amount: number,
-): InsufficientFundsError | null {
+function simulateDebit(balance: number, amount: number): InsufficientFundsError | null {
   if (balance < amount) {
     return new InsufficientFundsError('wallet-id', balance, amount);
   }
@@ -190,9 +184,7 @@ describe('Property 4: Cartela Join Atomicity — Balance Deduction', () => {
     fc.assert(
       fc.property(
         // Existing taken cartelas (subset of 1-272)
-        fc.array(fc.integer({ min: 1, max: 272 }), { maxLength: 100 }).map(
-          (arr) => new Set(arr),
-        ),
+        fc.array(fc.integer({ min: 1, max: 272 }), { maxLength: 100 }).map((arr) => new Set(arr)),
         // The cartela the player wants to join with (guaranteed not in taken set below)
         fc.integer({ min: 1, max: 272 }),
         // Stake amount
@@ -253,9 +245,7 @@ describe('Property 4: Cartela Join Atomicity — Balance Deduction', () => {
           const roundState: RoundState = { takenCartelas };
           const walletState: WalletState = { balance };
 
-          expect(() =>
-            simulateJoin(roundState, walletState, cartelaNumber, stake),
-          ).toThrow('CARTELA_TAKEN');
+          expect(() => simulateJoin(roundState, walletState, cartelaNumber, stake)).toThrow('CARTELA_TAKEN');
 
           // State must be completely unchanged
           expect(walletState.balance).toBe(balance);
@@ -279,9 +269,7 @@ describe('Property 4: Cartela Join Atomicity — Balance Deduction', () => {
           const roundState: RoundState = { takenCartelas };
           const walletState: WalletState = { balance };
 
-          expect(() =>
-            simulateJoin(roundState, walletState, cartelaNumber, stake),
-          ).toThrow('INSUFFICIENT_BALANCE');
+          expect(() => simulateJoin(roundState, walletState, cartelaNumber, stake)).toThrow('INSUFFICIENT_BALANCE');
 
           expect(walletState.balance).toBe(balance);
           expect(roundState.takenCartelas.has(cartelaNumber)).toBe(false);

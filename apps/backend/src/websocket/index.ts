@@ -41,9 +41,7 @@ function isClaimRateLimited(playerId: string): boolean {
   const windowMs = 60_000;
   const maxClaims = 5;
 
-  const timestamps = (claimTimestamps.get(playerId) ?? []).filter(
-    (t) => now - t < windowMs,
-  );
+  const timestamps = (claimTimestamps.get(playerId) ?? []).filter((t) => now - t < windowMs);
 
   if (timestamps.length >= maxClaims) return true;
 
@@ -176,7 +174,7 @@ export function setupWebSocket(httpServer: HttpServer): InstanceType<typeof Sock
     perMessageDeflate: {
       threshold: 256, // only compress payloads > 256 bytes
     },
-  }) as InstanceType<typeof SocketIOServer>;
+  });
 
   // ── JWT auth middleware on every socket connection ──────────────────────────
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -214,7 +212,7 @@ export function setupWebSocket(httpServer: HttpServer): InstanceType<typeof Sock
       return next(new Error('AUTH_ERROR'));
     }
 
-    socket.data.playerId = payload.playerId as string;
+    socket.data.playerId = payload.playerId;
     next();
   });
 
@@ -222,31 +220,31 @@ export function setupWebSocket(httpServer: HttpServer): InstanceType<typeof Sock
   const subscriber = createRedisSubscriber();
 
   if (subscriber) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  subscriber.on('message', (channel: string, message: string) => {
-    // game:{roundId}:number  → NUMBER_CALLED
-    const numberMatch = channel.match(/^game:(.+):number$/);
-    if (numberMatch) {
-      const roundId = numberMatch[1] as string;
-      io.to(`round:${roundId}`).emit('NUMBER_CALLED', JSON.parse(message) as object);
-      return;
-    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    subscriber.on('message', (channel: string, message: string) => {
+      // game:{roundId}:number  → NUMBER_CALLED
+      const numberMatch = channel.match(/^game:(.+):number$/);
+      if (numberMatch) {
+        const roundId = numberMatch[1] as string;
+        io.to(`round:${roundId}`).emit('NUMBER_CALLED', JSON.parse(message) as object);
+        return;
+      }
 
-    // round:{roundId}:void → ROUND_VOID
-    const voidMatch = channel.match(/^round:(.+):void$/);
-    if (voidMatch) {
-      const roundId = voidMatch[1] as string;
-      io.to(`round:${roundId}`).emit('ROUND_VOID', JSON.parse(message) as object);
-      return;
-    }
+      // round:{roundId}:void → ROUND_VOID
+      const voidMatch = channel.match(/^round:(.+):void$/);
+      if (voidMatch) {
+        const roundId = voidMatch[1] as string;
+        io.to(`round:${roundId}`).emit('ROUND_VOID', JSON.parse(message) as object);
+        return;
+      }
 
-    // round:{roundId}:cancelled → ROUND_CANCELLED
-    const cancelledMatch = channel.match(/^round:(.+):cancelled$/);
-    if (cancelledMatch) {
-      const roundId = cancelledMatch[1] as string;
-      io.to(`round:${roundId}`).emit('ROUND_CANCELLED', JSON.parse(message) as object);
-    }
-  });
+      // round:{roundId}:cancelled → ROUND_CANCELLED
+      const cancelledMatch = channel.match(/^round:(.+):cancelled$/);
+      if (cancelledMatch) {
+        const roundId = cancelledMatch[1] as string;
+        io.to(`round:${roundId}`).emit('ROUND_CANCELLED', JSON.parse(message) as object);
+      }
+    });
   }
 
   // ── Wire NCE callbacks so in-process events also fan-out ───────────────────
@@ -265,18 +263,24 @@ export function setupWebSocket(httpServer: HttpServer): InstanceType<typeof Sock
     MockPlayerBotService.onRoundEnded(roundId);
     io.to(`round:${roundId}`).emit('ROUND_VOID', { roundId });
     // Replenish — create a new pending round for this stake level
-    void RoundScheduler.ensureRoundsExist().then(() => broadcastSystemState(io)).catch(() => {});
+    void RoundScheduler.ensureRoundsExist()
+      .then(() => broadcastSystemState(io))
+      .catch(() => {});
   });
 
   GameRoundService.setOnRoundVoidEmpty((roundId) => {
     io.to(`round:${roundId}`).emit('ROUND_VOID', { roundId, reason: 'No players joined' });
-    void RoundScheduler.ensureRoundsExist().then(() => broadcastSystemState(io)).catch(() => {});
+    void RoundScheduler.ensureRoundsExist()
+      .then(() => broadcastSystemState(io))
+      .catch(() => {});
   });
 
   GameRoundService.setOnRoundCancelled((roundId) => {
     MockPlayerBotService.onRoundEnded(roundId);
     io.to(`round:${roundId}`).emit('ROUND_CANCELLED', { roundId });
-    void RoundScheduler.ensureRoundsExist().then(() => broadcastSystemState(io)).catch(() => {});
+    void RoundScheduler.ensureRoundsExist()
+      .then(() => broadcastSystemState(io))
+      .catch(() => {});
   });
 
   GameRoundService.setOnCartelaTaken((roundId, cartelaNumbers, playerCount, excludePlayerId) => {
@@ -341,43 +345,36 @@ export function setupWebSocket(httpServer: HttpServer): InstanceType<typeof Sock
     });
 
     // ── JOIN_ROUND ────────────────────────────────────────────────────────────
-    socket.on(
-      'JOIN_ROUND',
-      async (data: { roundId: string }, ack?: (res: object) => void) => {
-        const { roundId } = data;
+    socket.on('JOIN_ROUND', async (data: { roundId: string }, ack?: (res: object) => void) => {
+      const { roundId } = data;
 
-        // Check if player has a RoundEntry (player) or is watching
-        const entry = await prisma.roundEntry.findFirst({
-          where: { round_id: roundId, player_id: playerId, is_watching: false },
+      // Check if player has a RoundEntry (player) or is watching
+      const entry = await prisma.roundEntry.findFirst({
+        where: { round_id: roundId, player_id: playerId, is_watching: false },
+      });
+
+      // Always allow joining the socket room — watchers get live updates too
+      await socket.join(`round:${roundId}`);
+
+      if (subscriber) {
+        const channels = [`game:${roundId}:number`, `round:${roundId}:void`, `round:${roundId}:cancelled`];
+        const newChannels = channels.filter((ch) => !subscribedChannels.has(ch));
+        if (newChannels.length > 0) {
+          await subscriber.subscribe(...newChannels);
+          for (const ch of newChannels) subscribedChannels.add(ch);
+        }
+      }
+
+      // Only broadcast player count if the player actually has an entry
+      if (entry) {
+        const playerCount = await prisma.roundEntry.count({
+          where: { round_id: roundId },
         });
+        io.to(`round:${roundId}`).emit('PLAYER_JOINED', { playerCount });
+      }
 
-        // Always allow joining the socket room — watchers get live updates too
-        await socket.join(`round:${roundId}`);
-
-        if (subscriber) {
-          const channels = [
-            `game:${roundId}:number`,
-            `round:${roundId}:void`,
-            `round:${roundId}:cancelled`,
-          ];
-          const newChannels = channels.filter((ch) => !subscribedChannels.has(ch));
-          if (newChannels.length > 0) {
-            await subscriber.subscribe(...newChannels);
-            for (const ch of newChannels) subscribedChannels.add(ch);
-          }
-        }
-
-        // Only broadcast player count if the player actually has an entry
-        if (entry) {
-          const playerCount = await prisma.roundEntry.count({
-            where: { round_id: roundId },
-          });
-          io.to(`round:${roundId}`).emit('PLAYER_JOINED', { playerCount });
-        }
-
-        if (ack) ack({ ok: true });
-      },
-    );
+      if (ack) ack({ ok: true });
+    });
 
     // ── DISCONNECT — unsubscribe Redis channels when room empties ─────────────
     socket.on('disconnect', async () => {
@@ -392,11 +389,7 @@ export function setupWebSocket(httpServer: HttpServer): InstanceType<typeof Sock
       for (const roundId of roomsToCheck) {
         const room = io.sockets.adapter.rooms.get(`round:${roundId}`);
         if (!room || room.size === 0) {
-          const channels = [
-            `game:${roundId}:number`,
-            `round:${roundId}:void`,
-            `round:${roundId}:cancelled`,
-          ];
+          const channels = [`game:${roundId}:number`, `round:${roundId}:void`, `round:${roundId}:cancelled`];
           const toUnsub = channels.filter((ch) => subscribedChannels.has(ch));
           if (toUnsub.length > 0) {
             try {
@@ -411,36 +404,30 @@ export function setupWebSocket(httpServer: HttpServer): InstanceType<typeof Sock
     });
 
     // ── CLAIM_WIN ─────────────────────────────────────────────────────────────
-    socket.on(
-      'CLAIM_WIN',
-      async (
-        data: { roundId: string; cartelaId?: number },
-        ack?: (res: object) => void,
-      ) => {
-        const { roundId } = data;
+    socket.on('CLAIM_WIN', async (data: { roundId: string; cartelaId?: number }, ack?: (res: object) => void) => {
+      const { roundId } = data;
 
-        // Rate limit: 5 claims/min per player
-        if (isClaimRateLimited(playerId)) {
-          socket.emit('WIN_REJECTED', {
-            reason: 'RATE_LIMITED',
-          });
-          if (ack) ack({ ok: false, code: 'RATE_LIMITED' });
-          return;
-        }
+      // Rate limit: 5 claims/min per player
+      if (isClaimRateLimited(playerId)) {
+        socket.emit('WIN_REJECTED', {
+          reason: 'RATE_LIMITED',
+        });
+        if (ack) ack({ ok: false, code: 'RATE_LIMITED' });
+        return;
+      }
 
-        const result = await WinDetectionService.validateClaim(playerId, roundId);
+      const result = await WinDetectionService.validateClaim(playerId, roundId);
 
-        if (result.valid) {
-          // Claim accepted — distribution happens after claim window expires
-          if (ack) ack({ ok: true });
-        } else {
-          socket.emit('WIN_REJECTED', {
-            reason: result.reason ?? 'INVALID_CLAIM',
-          });
-          if (ack) ack({ ok: false, code: result.reason });
-        }
-      },
-    );
+      if (result.valid) {
+        // Claim accepted — distribution happens after claim window expires
+        if (ack) ack({ ok: true });
+      } else {
+        socket.emit('WIN_REJECTED', {
+          reason: result.reason ?? 'INVALID_CLAIM',
+        });
+        if (ack) ack({ ok: false, code: result.reason });
+      }
+    });
   });
 
   return io;

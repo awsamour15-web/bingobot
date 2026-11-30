@@ -26,22 +26,22 @@ function StatCard({ label, value, sub }: { label: string; value: string; sub?: s
 
 export default function AsTechPage() {
   const [period, setPeriod] = useState<Period>('today');
-  const [stats,  setStats]  = useState<AsTechStats | null>(null);
+  const [stats, setStats] = useState<AsTechStats | null>(null);
   const [sessions, setSessions] = useState<AsTechSession[]>([]);
-  const [txs,      setTxs]     = useState<AsTechTransaction[]>([]);
-  const [tab,  setTab]  = useState<'sessions' | 'transactions'>('sessions');
-  const [loading, setLoading]  = useState(false);
-  const [error,   setError]    = useState('');
+  const [txs, setTxs] = useState<AsTechTransaction[]>([]);
+  const [tab, setTab] = useState<'sessions' | 'transactions'>('sessions');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     setLoading(true);
     setError('');
-    Promise.all([
-      getAsTechStats(period),
-      getAsTechSessions({ limit: 50 }),
-      getAsTechTransactions({ limit: 50 }),
-    ])
-      .then(([s, sess, t]) => { setStats(s); setSessions(sess); setTxs(t); })
+    Promise.all([getAsTechStats(period), getAsTechSessions({ limit: 50 }), getAsTechTransactions({ limit: 50 })])
+      .then(([s, sess, t]) => {
+        setStats(s);
+        setSessions(sess);
+        setTxs(t);
+      })
       .catch((e) => setError(e.message ?? 'Failed to load'))
       .finally(() => setLoading(false));
   }, [period]);
@@ -53,7 +53,9 @@ export default function AsTechPage() {
       <h2 style={{ marginBottom: 20 }}>AS Tech API — Games Hub</h2>
 
       {error && (
-        <div style={{ background: '#fee2e2', color: '#991b1b', padding: '10px 16px', borderRadius: 8, marginBottom: 16 }}>
+        <div
+          style={{ background: '#fee2e2', color: '#991b1b', padding: '10px 16px', borderRadius: 8, marginBottom: 16 }}
+        >
           {error}
         </div>
       )}
@@ -65,7 +67,10 @@ export default function AsTechPage() {
             key={p}
             onClick={() => setPeriod(p)}
             style={{
-              padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer',
+              padding: '6px 14px',
+              borderRadius: 6,
+              border: 'none',
+              cursor: 'pointer',
               background: period === p ? 'var(--primary)' : 'var(--card)',
               color: period === p ? '#fff' : 'inherit',
               fontWeight: period === p ? 600 : 400,
@@ -81,12 +86,12 @@ export default function AsTechPage() {
         <div style={{ color: 'var(--muted)' }}>Loading…</div>
       ) : stats ? (
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 28 }}>
-          <StatCard label="Total Bet"     value={`${fmt(stats.totalBet)} ETB`} />
-          <StatCard label="Total Win"     value={`${fmt(stats.totalWin)} ETB`} />
-          <StatCard label="GGR"           value={`${fmt(stats.ggr)} ETB`} sub="Gross Gaming Revenue" />
+          <StatCard label="Total Bet" value={`${fmt(stats.totalBet)} ETB`} />
+          <StatCard label="Total Win" value={`${fmt(stats.totalWin)} ETB`} />
+          <StatCard label="GGR" value={`${fmt(stats.ggr)} ETB`} sub="Gross Gaming Revenue" />
           <StatCard label="Rounds Played" value={String(stats.roundsPlayed)} />
-          <StatCard label="Sessions"      value={String(stats.sessions)} />
-          <StatCard label="Players"       value={String(stats.players)} />
+          <StatCard label="Sessions" value={String(stats.sessions)} />
+          <StatCard label="Players" value={String(stats.players)} />
         </div>
       ) : null}
 
@@ -97,7 +102,10 @@ export default function AsTechPage() {
             key={t}
             onClick={() => setTab(t)}
             style={{
-              padding: '8px 20px', border: 'none', background: 'transparent', cursor: 'pointer',
+              padding: '8px 20px',
+              border: 'none',
+              background: 'transparent',
+              cursor: 'pointer',
               fontWeight: tab === t ? 700 : 400,
               borderBottom: tab === t ? '2px solid var(--primary)' : '2px solid transparent',
               textTransform: 'capitalize',
@@ -115,33 +123,45 @@ export default function AsTechPage() {
             <thead>
               <tr style={{ background: 'var(--card)', textAlign: 'left' }}>
                 {['Player', 'Game', 'Currency', 'Embeddable', 'Status', 'Launched'].map((h) => (
-                  <th key={h} style={{ padding: '8px 12px', fontWeight: 600 }}>{h}</th>
+                  <th key={h} style={{ padding: '8px 12px', fontWeight: 600 }}>
+                    {h}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {sessions.length === 0 ? (
-                <tr><td colSpan={6} style={{ padding: 16, color: 'var(--muted)' }}>No sessions yet</td></tr>
-              ) : sessions.map((s) => (
-                <tr key={s.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '8px 12px' }}>{s.username}</td>
-                  <td style={{ padding: '8px 12px' }}>{s.gameTitle || s.gameId}</td>
-                  <td style={{ padding: '8px 12px' }}>{s.currency}</td>
-                  <td style={{ padding: '8px 12px' }}>{s.embeddable ? '✓' : '—'}</td>
-                  <td style={{ padding: '8px 12px' }}>
-                    <span style={{
-                      padding: '2px 8px', borderRadius: 999, fontSize: 11,
-                      background: s.status === 'active' ? '#d1fae5' : '#f3f4f6',
-                      color:      s.status === 'active' ? '#065f46' : '#6b7280',
-                    }}>
-                      {s.status}
-                    </span>
-                  </td>
-                  <td style={{ padding: '8px 12px', color: 'var(--muted)' }}>
-                    {new Date(s.createdAt).toLocaleString()}
+                <tr>
+                  <td colSpan={6} style={{ padding: 16, color: 'var(--muted)' }}>
+                    No sessions yet
                   </td>
                 </tr>
-              ))}
+              ) : (
+                sessions.map((s) => (
+                  <tr key={s.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                    <td style={{ padding: '8px 12px' }}>{s.username}</td>
+                    <td style={{ padding: '8px 12px' }}>{s.gameTitle || s.gameId}</td>
+                    <td style={{ padding: '8px 12px' }}>{s.currency}</td>
+                    <td style={{ padding: '8px 12px' }}>{s.embeddable ? '✓' : '—'}</td>
+                    <td style={{ padding: '8px 12px' }}>
+                      <span
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          fontSize: 11,
+                          background: s.status === 'active' ? '#d1fae5' : '#f3f4f6',
+                          color: s.status === 'active' ? '#065f46' : '#6b7280',
+                        }}
+                      >
+                        {s.status}
+                      </span>
+                    </td>
+                    <td style={{ padding: '8px 12px', color: 'var(--muted)' }}>
+                      {new Date(s.createdAt).toLocaleString()}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -154,40 +174,50 @@ export default function AsTechPage() {
             <thead>
               <tr style={{ background: 'var(--card)', textAlign: 'left' }}>
                 {['Player', 'Cmd', 'Bet', 'Win', 'Balance After', 'Round', 'Time'].map((h) => (
-                  <th key={h} style={{ padding: '8px 12px', fontWeight: 600 }}>{h}</th>
+                  <th key={h} style={{ padding: '8px 12px', fontWeight: 600 }}>
+                    {h}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {txs.length === 0 ? (
-                <tr><td colSpan={7} style={{ padding: 16, color: 'var(--muted)' }}>No transactions yet</td></tr>
-              ) : txs.map((t) => (
-                <tr key={t.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '8px 12px' }}>{t.username}</td>
-                  <td style={{ padding: '8px 12px' }}>
-                    <span style={{
-                      padding: '2px 8px', borderRadius: 999, fontSize: 11,
-                      background: t.cmd === 'writeBet' ? '#eff6ff' : '#fef3c7',
-                      color:      t.cmd === 'writeBet' ? '#1d4ed8' : '#92400e',
-                    }}>
-                      {t.cmd}
-                    </span>
-                  </td>
-                  <td style={{ padding: '8px 12px', color: t.bet > 0 ? '#dc2626' : 'inherit' }}>
-                    {t.bet > 0 ? `-${fmt(t.bet)}` : '—'}
-                  </td>
-                  <td style={{ padding: '8px 12px', color: t.win > 0 ? '#16a34a' : 'inherit' }}>
-                    {t.win > 0 ? `+${fmt(t.win)}` : '—'}
-                  </td>
-                  <td style={{ padding: '8px 12px' }}>{fmt(t.balanceAfter)}</td>
-                  <td style={{ padding: '8px 12px', color: 'var(--muted)', fontSize: 11 }}>
-                    {t.roundId ?? '—'}
-                  </td>
-                  <td style={{ padding: '8px 12px', color: 'var(--muted)' }}>
-                    {new Date(t.createdAt).toLocaleString()}
+                <tr>
+                  <td colSpan={7} style={{ padding: 16, color: 'var(--muted)' }}>
+                    No transactions yet
                   </td>
                 </tr>
-              ))}
+              ) : (
+                txs.map((t) => (
+                  <tr key={t.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                    <td style={{ padding: '8px 12px' }}>{t.username}</td>
+                    <td style={{ padding: '8px 12px' }}>
+                      <span
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          fontSize: 11,
+                          background: t.cmd === 'writeBet' ? '#eff6ff' : '#fef3c7',
+                          color: t.cmd === 'writeBet' ? '#1d4ed8' : '#92400e',
+                        }}
+                      >
+                        {t.cmd}
+                      </span>
+                    </td>
+                    <td style={{ padding: '8px 12px', color: t.bet > 0 ? '#dc2626' : 'inherit' }}>
+                      {t.bet > 0 ? `-${fmt(t.bet)}` : '—'}
+                    </td>
+                    <td style={{ padding: '8px 12px', color: t.win > 0 ? '#16a34a' : 'inherit' }}>
+                      {t.win > 0 ? `+${fmt(t.win)}` : '—'}
+                    </td>
+                    <td style={{ padding: '8px 12px' }}>{fmt(t.balanceAfter)}</td>
+                    <td style={{ padding: '8px 12px', color: 'var(--muted)', fontSize: 11 }}>{t.roundId ?? '—'}</td>
+                    <td style={{ padding: '8px 12px', color: 'var(--muted)' }}>
+                      {new Date(t.createdAt).toLocaleString()}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

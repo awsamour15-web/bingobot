@@ -1,6 +1,8 @@
 node_modules/
 apps/backend/dist/
 apps/admin/dist/
+apps/mini-app/dist/
+dist/
 .env
 .env.local
 .env.*.local

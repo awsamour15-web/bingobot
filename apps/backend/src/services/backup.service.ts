@@ -87,13 +87,6 @@ async function backup() {
     ['promotionSchedules',          prisma.promotionSchedule],
     ['promotionLogs',               prisma.promotionLog],
     ['promotionBonusDistributions', prisma.promotionBonusDistribution],
-    ['crashRounds',                 prisma.crashRound],
-    ['crashBets',                   prisma.crashBet],
-    ['slotSpins',                   prisma.slotSpin],
-    ['kenoRounds',                  prisma.kenoRound],
-    ['kenoBets',                    prisma.kenoBet],
-    ['plinkoBets',                  prisma.plinkoBet],
-    ['royalDropBets',               prisma.royalDropBet],
     ['cashiers',                    prisma.cashier],
     ['systemSettings',              prisma.systemSetting],
     ['gregmornSessions',            prisma.gregmornSession],
@@ -139,16 +132,12 @@ export const BackupService = {
   async run(): Promise<void> {
     console.log('[Backup] Starting backup...');
     await new Promise<void>((resolve) => {
-      const child = spawn(
-        process.execPath,
-        ['--max-old-space-size=192', '--input-type=module'],
-        {
-          detached: false,
-          stdio: ['pipe', 'pipe', 'pipe'],
-          env: process.env,
-          cwd: process.cwd(),
-        },
-      );
+      const child = spawn(process.execPath, ['--max-old-space-size=192', '--input-type=module'], {
+        detached: false,
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env: process.env,
+        cwd: process.cwd(),
+      });
 
       child.stdin?.end(BACKUP_EVAL);
       child.stdout?.on('data', (d: Buffer) => process.stdout.write(`[Backup] ${d}`));
@@ -175,7 +164,7 @@ export const BackupService = {
     try {
       const files = await fs.readdir(BACKUP_DIR);
       const backupFiles = files
-        .filter(f => f.startsWith('backup_') && f.endsWith('.json'))
+        .filter((f) => f.startsWith('backup_') && f.endsWith('.json'))
         .sort()
         .reverse();
       for (const old of backupFiles.slice(MAX_BACKUPS)) {

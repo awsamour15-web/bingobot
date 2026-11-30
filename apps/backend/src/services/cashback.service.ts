@@ -8,7 +8,7 @@
  *   cashback_<game>_enabled  — "true" | "false"
  *   cashback_<game>_pct      — "0"–"50" (percentage of bet returned)
  *
- * Supported game keys: bingo | crash | slots | keno | plinko | royal_drop
+ * Supported game keys: bingo
  *
  * Cashback is credited to the play wallet so it cannot be withdrawn directly.
  * The transaction type is TxType.cashback for easy reporting.
@@ -19,7 +19,7 @@ import { WalletService } from './wallet.service.js';
 import { TxType, WalletType } from '@mada/shared';
 import { getConfigBool, getConfigFloat } from '../lib/config-cache.js';
 
-export type CashbackGame = 'bingo' | 'crash' | 'slots' | 'keno' | 'plinko' | 'royal_drop';
+export type CashbackGame = 'bingo';
 
 export const CashbackService = {
   /**

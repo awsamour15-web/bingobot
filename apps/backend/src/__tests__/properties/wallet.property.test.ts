@@ -169,9 +169,7 @@ describe('Property 10: Every Wallet Mutation Produces a Transaction Record', () 
           const amount = balance + excess;
           const wallet: InMemoryWallet = { id: 'w-2', type: 'main', balance };
 
-          expect(() => simulateDebit(wallet, amount, txType, null)).toThrow(
-            InsufficientFundsError,
-          );
+          expect(() => simulateDebit(wallet, amount, txType, null)).toThrow(InsufficientFundsError);
           // Wallet object was never mutated (we use immutable approach above)
           expect(wallet.balance).toBe(balance);
         },
@@ -210,13 +208,10 @@ describe('Property 11: Play Wallet Cannot Be Withdrawn', () => {
 
   it('withdrawal targeting a main wallet is NOT blocked by wallet-type guard', () => {
     fc.assert(
-      fc.property(
-        fc.float({ min: Math.fround(0), max: Math.fround(100_000), noNaN: true }),
-        (balance) => {
-          const mainWallet: InMemoryWallet = { id: 'w-main', type: 'main', balance };
-          expect(isWithdrawalBlocked(mainWallet.type)).toBe(false);
-        },
-      ),
+      fc.property(fc.float({ min: Math.fround(0), max: Math.fround(100_000), noNaN: true }), (balance) => {
+        const mainWallet: InMemoryWallet = { id: 'w-main', type: 'main', balance };
+        expect(isWithdrawalBlocked(mainWallet.type)).toBe(false);
+      }),
       { numRuns: 100 },
     );
   });
@@ -291,9 +286,7 @@ describe('Property 17: Cancellation / Void Refund Invariant', () => {
       fc.property(
         fc.uuid(), // roundId
         // Generate 1-10 unique player IDs
-        fc.array(fc.uuid(), { minLength: 1, maxLength: 10 }).map((ids) => [
-          ...new Set(ids),
-        ]),
+        fc.array(fc.uuid(), { minLength: 1, maxLength: 10 }).map((ids) => [...new Set(ids)]),
         fc.float({ min: Math.fround(1), max: Math.fround(1_000), noNaN: true }), // stake
         (roundId, playerIds, stake) => {
           if (playerIds.length === 0) return;
@@ -305,9 +298,7 @@ describe('Property 17: Cancellation / Void Refund Invariant', () => {
             isWatching: false,
           }));
 
-          const initialBalances = new Map<string, number>(
-            playerIds.map((id) => [id, Math.random() * 1_000]),
-          );
+          const initialBalances = new Map<string, number>(playerIds.map((id) => [id, Math.random() * 1_000]));
 
           const result = simulateRefund(roundId, entries, initialBalances);
 
@@ -328,9 +319,7 @@ describe('Property 17: Cancellation / Void Refund Invariant', () => {
     fc.assert(
       fc.property(
         fc.uuid(),
-        fc.array(fc.uuid(), { minLength: 1, maxLength: 10 }).map((ids) => [
-          ...new Set(ids),
-        ]),
+        fc.array(fc.uuid(), { minLength: 1, maxLength: 10 }).map((ids) => [...new Set(ids)]),
         fc.float({ min: Math.fround(1), max: Math.fround(1_000), noNaN: true }),
         (roundId, playerIds, stake) => {
           if (playerIds.length === 0) return;
@@ -341,16 +330,12 @@ describe('Property 17: Cancellation / Void Refund Invariant', () => {
             isWatching: false,
           }));
 
-          const initialBalances = new Map<string, number>(
-            playerIds.map((id) => [id, 0]),
-          );
+          const initialBalances = new Map<string, number>(playerIds.map((id) => [id, 0]));
 
           const result = simulateRefund(roundId, entries, initialBalances);
 
           for (const entry of entries) {
-            const tx = result.transactions.find(
-              (t) => t.playerId === entry.playerId,
-            );
+            const tx = result.transactions.find((t) => t.playerId === entry.playerId);
 
             // Transaction must exist
             expect(tx).toBeDefined();
@@ -394,9 +379,7 @@ describe('Property 17: Cancellation / Void Refund Invariant', () => {
           expect(result.wallets.get(payerId)).toBeCloseTo(stake, 5);
 
           // No refund transaction for watcher
-          const watcherTx = result.transactions.find(
-            (t) => t.playerId === watcherId,
-          );
+          const watcherTx = result.transactions.find((t) => t.playerId === watcherId);
           expect(watcherTx).toBeUndefined();
         },
       ),
@@ -423,9 +406,9 @@ describe('Property 8: Derash Calculation Invariant', () => {
   it('derash equals N × S × (1 − C/100) for all valid inputs', () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 1, max: 500 }),                                               // N players
-        fc.float({ min: Math.fround(1), max: Math.fround(10_000), noNaN: true }),       // S stake
-        fc.float({ min: Math.fround(0), max: Math.fround(100), noNaN: true }),          // C commission pct
+        fc.integer({ min: 1, max: 500 }), // N players
+        fc.float({ min: Math.fround(1), max: Math.fround(10_000), noNaN: true }), // S stake
+        fc.float({ min: Math.fround(0), max: Math.fround(100), noNaN: true }), // C commission pct
         (N, S, C) => {
           const derash = computeDerash(N, S, C);
           const expected = N * S * (1 - C / 100);

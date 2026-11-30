@@ -45,9 +45,6 @@ async function main() {
     prisma.roundWinner.count().then(n => ['round_winners', n]),
     prisma.transaction.count().then(n => ['transactions', n]),
     prisma.promotionLog.count().then(n => ['promotion_logs', n]),
-    prisma.slotSpin.count().then(n => ['slot_spins', n]),
-    prisma.crashRound.count().then(n => ['crash_rounds', n]),
-    prisma.kenoRound.count().then(n => ['keno_rounds', n]),
     prisma.player.count().then(n => ['players', n]),
     prisma.wallet.count().then(n => ['wallets', n]),
   ]);

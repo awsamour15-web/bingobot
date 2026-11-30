@@ -37,11 +37,7 @@ export const authRateLimiter = rateLimit({
  * On success, attaches the parsed Telegram user to `req.telegramUser`.
  * On failure, returns HTTP 401 with a typed JSON error.
  */
-export function telegramAuthMiddleware(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void {
+export function telegramAuthMiddleware(req: Request, res: Response, next: NextFunction): void {
   const initData = req.headers['x-telegram-init-data'];
 
   if (!initData || typeof initData !== 'string') {

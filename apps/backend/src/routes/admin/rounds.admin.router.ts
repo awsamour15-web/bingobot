@@ -75,10 +75,19 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
   if (winningPattern) {
     // Accept either a single pattern string or a JSON array of patterns
     const patternsToCheck = winningPattern.trimStart().startsWith('[')
-      ? (() => { try { return JSON.parse(winningPattern) as unknown[]; } catch { return null; } })()
+      ? (() => {
+          try {
+            return JSON.parse(winningPattern) as unknown[];
+          } catch {
+            return null;
+          }
+        })()
       : [winningPattern];
-    if (!patternsToCheck || !(patternsToCheck as string[]).every((p) => VALID_PATTERNS.includes(p as string))) {
-      res.status(400).json({ error: 'BAD_REQUEST', message: `winningPattern must be one of: ${VALID_PATTERNS.join(', ')} (or a JSON array of them)` });
+    if (!patternsToCheck || !(patternsToCheck as string[]).every((p) => VALID_PATTERNS.includes(p))) {
+      res.status(400).json({
+        error: 'BAD_REQUEST',
+        message: `winningPattern must be one of: ${VALID_PATTERNS.join(', ')} (or a JSON array of them)`,
+      });
       return;
     }
   }
@@ -100,7 +109,12 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const roundId = await GameRoundService.create(stakeNum, startDate, maxPlayersNum, winningPattern ?? JSON.stringify(['any_line', 'corners']));
+  const roundId = await GameRoundService.create(
+    stakeNum,
+    startDate,
+    maxPlayersNum,
+    winningPattern ?? JSON.stringify(['any_line', 'corners']),
+  );
 
   const round = await prisma.gameRound.findUniqueOrThrow({
     where: { id: roundId },

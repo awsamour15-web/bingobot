@@ -106,7 +106,7 @@ interface EnsureRoundsExistState {
 
 interface EnsureRoundsExistResult {
   stakesWithNewPendingRound: Set<number>; // stakes where a new pending round was created
-  stakesSkippedDueToActive: Set<number>;  // stakes skipped because an active round exists
+  stakesSkippedDueToActive: Set<number>; // stakes skipped because an active round exists
   stakesSkippedDueToExistingPending: Set<number>; // stakes skipped because pending exists
 }
 
@@ -155,11 +155,7 @@ function fixedEnsureRoundsExist(state: EnsureRoundsExistState): EnsureRoundsExis
 
   const pendingStakes = new Set(state.pendingRounds.map((r) => r.stake));
   // FIX: only treat stake as active if the round also has a live NCE timer
-  const activeStakes = new Set(
-    state.activeRounds
-      .filter((r) => state.activeTimers.has(r.id))
-      .map((r) => r.stake),
-  );
+  const activeStakes = new Set(state.activeRounds.filter((r) => state.activeTimers.has(r.id)).map((r) => r.stake));
 
   for (const stake of STAKE_LEVELS) {
     if (pendingStakes.has(stake)) {
@@ -261,7 +257,12 @@ function fixedConcurrentEnsureRoundsExist(
   const pendingStakesCall1 = new Set(insertedPendingRounds.map((r) => r.stake));
   if (!pendingStakesCall1.has(targetStake) && !activeStakes.has(targetStake)) {
     // Insert — FIX: transaction re-check is inside here
-    insertedPendingRounds.push({ id: `new-round-${targetStake}-1`, stake: targetStake, status: 'pending', start_time: new Date(Date.now() + LEAD_TIME_MS) });
+    insertedPendingRounds.push({
+      id: `new-round-${targetStake}-1`,
+      stake: targetStake,
+      status: 'pending',
+      start_time: new Date(Date.now() + LEAD_TIME_MS),
+    });
     insertCount++;
   }
 
@@ -295,15 +296,13 @@ const recentlyActiveRoundArb = (stake: number): fc.Arbitrary<GameRoundRow> =>
 
 /** Generates a pending round with 0 entries, started in the past. */
 const overdueEmptyRoundArb = (stake: number): fc.Arbitrary<GameRoundWithCount> =>
-  fc
-    .record({ id: fc.uuidV(4), pastMs: fc.integer({ min: 1, max: 3_600_000 }) })
-    .map(({ id, pastMs }) => ({
-      id,
-      stake,
-      status: 'pending' as RoundStatus,
-      start_time: new Date(Date.now() - pastMs),
-      _count: { round_entries: 0 },
-    }));
+  fc.record({ id: fc.uuidV(4), pastMs: fc.integer({ min: 1, max: 3_600_000 }) }).map(({ id, pastMs }) => ({
+    id,
+    stake,
+    status: 'pending' as RoundStatus,
+    start_time: new Date(Date.now() - pastMs),
+    _count: { round_entries: 0 },
+  }));
 
 /** Generates a pending round with ≥1 entries, started in the past. */
 const overdueNonEmptyRoundArb = (stake: number): fc.Arbitrary<GameRoundWithCount> =>
@@ -326,151 +325,139 @@ const overdueNonEmptyRoundArb = (stake: number): fc.Arbitrary<GameRoundWithCount
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('Bug 2.1 — Stuck Active: timer-less active round blocks new pending round creation', () => {
-  it(
-    'FIXED: timer-less active round (recently started, no NCE timer) does NOT block new pending round creation',
-    () => {
-      fc.assert(
-        fc.property(
-          stakeArb,
-          fc.record({
-            id: fc.uuidV(4),
-            startedMsAgo: fc.integer({ min: 0, max: STALE_THRESHOLD_MS - 1 }),
-          }),
-          (stake, roundProps) => {
-            const activeRound: GameRoundRow = {
-              id: roundProps.id,
-              stake,
-              status: 'active',
-              start_time: new Date(Date.now() - roundProps.startedMsAgo),
-            };
+  it('FIXED: timer-less active round (recently started, no NCE timer) does NOT block new pending round creation', () => {
+    fc.assert(
+      fc.property(
+        stakeArb,
+        fc.record({
+          id: fc.uuidV(4),
+          startedMsAgo: fc.integer({ min: 0, max: STALE_THRESHOLD_MS - 1 }),
+        }),
+        (stake, roundProps) => {
+          const activeRound: GameRoundRow = {
+            id: roundProps.id,
+            stake,
+            status: 'active',
+            start_time: new Date(Date.now() - roundProps.startedMsAgo),
+          };
 
-            const state: EnsureRoundsExistState = {
-              pendingRounds: [],
-              activeRounds: [activeRound],
-              activeTimers: new Set(), // no live timer for this round
-            };
+          const state: EnsureRoundsExistState = {
+            pendingRounds: [],
+            activeRounds: [activeRound],
+            activeTimers: new Set(), // no live timer for this round
+          };
 
-            // Fixed logic: timer-less active round does not block creation
-            const result = fixedEnsureRoundsExist(state);
+          // Fixed logic: timer-less active round does not block creation
+          const result = fixedEnsureRoundsExist(state);
 
-            expect(result.stakesWithNewPendingRound.has(stake)).toBe(true);
-          },
-        ),
-        { numRuns: 50 },
-      );
-    },
-  );
+          expect(result.stakesWithNewPendingRound.has(stake)).toBe(true);
+        },
+      ),
+      { numRuns: 50 },
+    );
+  });
 
-  it(
-    'FIXED: timer-less active round (any age) causes ensureRoundsExist to create a new pending round',
-    () => {
-      fc.assert(
-        fc.property(
-          stakeArb,
-          fc.record({
-            id: fc.uuidV(4),
-            startedMsAgo: fc.integer({ min: 0, max: STALE_THRESHOLD_MS - 1 }),
-          }),
-          (stake, roundProps) => {
-            const activeRound: GameRoundRow = {
-              id: roundProps.id,
-              stake,
-              status: 'active',
-              start_time: new Date(Date.now() - roundProps.startedMsAgo),
-            };
+  it('FIXED: timer-less active round (any age) causes ensureRoundsExist to create a new pending round', () => {
+    fc.assert(
+      fc.property(
+        stakeArb,
+        fc.record({
+          id: fc.uuidV(4),
+          startedMsAgo: fc.integer({ min: 0, max: STALE_THRESHOLD_MS - 1 }),
+        }),
+        (stake, roundProps) => {
+          const activeRound: GameRoundRow = {
+            id: roundProps.id,
+            stake,
+            status: 'active',
+            start_time: new Date(Date.now() - roundProps.startedMsAgo),
+          };
 
-            const state: EnsureRoundsExistState = {
-              pendingRounds: [],
-              activeRounds: [activeRound],
-              activeTimers: new Set(), // no live NCE timer — round is stuck
-            };
+          const state: EnsureRoundsExistState = {
+            pendingRounds: [],
+            activeRounds: [activeRound],
+            activeTimers: new Set(), // no live NCE timer — round is stuck
+          };
 
-            const result = fixedEnsureRoundsExist(state);
+          const result = fixedEnsureRoundsExist(state);
 
-            // Fixed behavior: timer-less active round does not block creation
-            expect(result.stakesWithNewPendingRound.has(stake)).toBe(true);
-            expect(result.stakesSkippedDueToActive.has(stake)).toBe(false);
-          },
-        ),
-        { numRuns: 100 },
-      );
-    },
-  );
+          // Fixed behavior: timer-less active round does not block creation
+          expect(result.stakesWithNewPendingRound.has(stake)).toBe(true);
+          expect(result.stakesSkippedDueToActive.has(stake)).toBe(false);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
 
-  it(
-    'FIXED: timer-less active round does NOT block pending round creation when fix is applied',
-    () => {
-      fc.assert(
-        fc.property(
-          stakeArb,
-          fc.record({
-            id: fc.uuidV(4),
-            startedMsAgo: fc.integer({ min: 0, max: STALE_THRESHOLD_MS - 1 }),
-          }),
-          (stake, roundProps) => {
-            const activeRound: GameRoundRow = {
-              id: roundProps.id,
-              stake,
-              status: 'active',
-              start_time: new Date(Date.now() - roundProps.startedMsAgo),
-            };
+  it('FIXED: timer-less active round does NOT block pending round creation when fix is applied', () => {
+    fc.assert(
+      fc.property(
+        stakeArb,
+        fc.record({
+          id: fc.uuidV(4),
+          startedMsAgo: fc.integer({ min: 0, max: STALE_THRESHOLD_MS - 1 }),
+        }),
+        (stake, roundProps) => {
+          const activeRound: GameRoundRow = {
+            id: roundProps.id,
+            stake,
+            status: 'active',
+            start_time: new Date(Date.now() - roundProps.startedMsAgo),
+          };
 
-            const state: EnsureRoundsExistState = {
-              pendingRounds: [],
-              activeRounds: [activeRound],
-              activeTimers: new Set(), // no live NCE timer
-            };
+          const state: EnsureRoundsExistState = {
+            pendingRounds: [],
+            activeRounds: [activeRound],
+            activeTimers: new Set(), // no live NCE timer
+          };
 
-            const result = fixedEnsureRoundsExist(state);
+          const result = fixedEnsureRoundsExist(state);
 
-            // FIXED behavior: timer-less active round does not block creation
-            expect(result.stakesWithNewPendingRound.has(stake)).toBe(true);
-            expect(result.stakesSkippedDueToActive.has(stake)).toBe(false);
-          },
-        ),
-        { numRuns: 100 },
-      );
-    },
-  );
+          // FIXED behavior: timer-less active round does not block creation
+          expect(result.stakesWithNewPendingRound.has(stake)).toBe(true);
+          expect(result.stakesSkippedDueToActive.has(stake)).toBe(false);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
 
-  it(
-    'PRESERVATION: active round WITH live timer still blocks pending round creation (no regression)',
-    () => {
-      fc.assert(
-        fc.property(
-          stakeArb,
-          fc.record({
-            id: fc.uuidV(4),
-            startedMsAgo: fc.integer({ min: 0, max: STALE_THRESHOLD_MS - 1 }),
-          }),
-          (stake, roundProps) => {
-            const activeRound: GameRoundRow = {
-              id: roundProps.id,
-              stake,
-              status: 'active',
-              start_time: new Date(Date.now() - roundProps.startedMsAgo),
-            };
+  it('PRESERVATION: active round WITH live timer still blocks pending round creation (no regression)', () => {
+    fc.assert(
+      fc.property(
+        stakeArb,
+        fc.record({
+          id: fc.uuidV(4),
+          startedMsAgo: fc.integer({ min: 0, max: STALE_THRESHOLD_MS - 1 }),
+        }),
+        (stake, roundProps) => {
+          const activeRound: GameRoundRow = {
+            id: roundProps.id,
+            stake,
+            status: 'active',
+            start_time: new Date(Date.now() - roundProps.startedMsAgo),
+          };
 
-            const state: EnsureRoundsExistState = {
-              pendingRounds: [],
-              activeRounds: [activeRound],
-              activeTimers: new Set([activeRound.id]), // timer IS alive
-            };
+          const state: EnsureRoundsExistState = {
+            pendingRounds: [],
+            activeRounds: [activeRound],
+            activeTimers: new Set([activeRound.id]), // timer IS alive
+          };
 
-            // Both unfixed and fixed should skip for a live-timer active round
-            const unfixedResult = unfixedEnsureRoundsExist(state);
-            const fixedResult = fixedEnsureRoundsExist(state);
+          // Both unfixed and fixed should skip for a live-timer active round
+          const unfixedResult = unfixedEnsureRoundsExist(state);
+          const fixedResult = fixedEnsureRoundsExist(state);
 
-            expect(unfixedResult.stakesSkippedDueToActive.has(stake)).toBe(true);
-            expect(fixedResult.stakesSkippedDueToActive.has(stake)).toBe(true);
-            expect(unfixedResult.stakesWithNewPendingRound.has(stake)).toBe(false);
-            expect(fixedResult.stakesWithNewPendingRound.has(stake)).toBe(false);
-          },
-        ),
-        { numRuns: 100 },
-      );
-    },
-  );
+          expect(unfixedResult.stakesSkippedDueToActive.has(stake)).toBe(true);
+          expect(fixedResult.stakesSkippedDueToActive.has(stake)).toBe(true);
+          expect(unfixedResult.stakesWithNewPendingRound.has(stake)).toBe(false);
+          expect(fixedResult.stakesWithNewPendingRound.has(stake)).toBe(false);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -484,110 +471,101 @@ describe('Bug 2.1 — Stuck Active: timer-less active round blocks new pending r
 // These tests confirm the CORRECT behavior and PASS on the current (unfixed) codebase.
 
 describe('Bug 2.2 — Zero-Player Auto-Start (ALREADY FIXED in current code)', () => {
-  it(
-    'PASSES on current code: expired pending round with 0 players is voided, not started',
-    () => {
-      fc.assert(
-        fc.property(
-          stakeArb,
-          fc.record({
-            id: fc.uuidV(4),
-            pastMs: fc.integer({ min: 1, max: 3_600_000 }),
-          }),
-          (stake, roundProps) => {
-            const emptyRound: GameRoundWithCount = {
-              id: roundProps.id,
-              stake,
-              status: 'pending',
-              start_time: new Date(Date.now() - roundProps.pastMs),
-              _count: { round_entries: 0 },
-            };
+  it('PASSES on current code: expired pending round with 0 players is voided, not started', () => {
+    fc.assert(
+      fc.property(
+        stakeArb,
+        fc.record({
+          id: fc.uuidV(4),
+          pastMs: fc.integer({ min: 1, max: 3_600_000 }),
+        }),
+        (stake, roundProps) => {
+          const emptyRound: GameRoundWithCount = {
+            id: roundProps.id,
+            stake,
+            status: 'pending',
+            start_time: new Date(Date.now() - roundProps.pastMs),
+            _count: { round_entries: 0 },
+          };
 
-            const result = currentExpireEmptyRounds({ overdueRounds: [emptyRound] });
+          const result = currentExpireEmptyRounds({ overdueRounds: [emptyRound] });
 
-            // Expected (correct) behavior: empty round is voided
-            expect(result.voidedRoundIds).toContain(emptyRound.id);
-            expect(result.startedRoundIds).not.toContain(emptyRound.id);
-          },
-        ),
-        { numRuns: 100 },
-      );
-    },
-  );
+          // Expected (correct) behavior: empty round is voided
+          expect(result.voidedRoundIds).toContain(emptyRound.id);
+          expect(result.startedRoundIds).not.toContain(emptyRound.id);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
 
-  it(
-    'PASSES on current code: expired pending round WITH players is started, not voided',
-    () => {
-      fc.assert(
-        fc.property(
-          stakeArb,
-          fc.record({
-            id: fc.uuidV(4),
-            pastMs: fc.integer({ min: 1, max: 3_600_000 }),
-            entryCount: fc.integer({ min: 1, max: 50 }),
-          }),
-          (stake, roundProps) => {
-            const nonEmptyRound: GameRoundWithCount = {
-              id: roundProps.id,
-              stake,
-              status: 'pending',
-              start_time: new Date(Date.now() - roundProps.pastMs),
-              _count: { round_entries: roundProps.entryCount },
-            };
+  it('PASSES on current code: expired pending round WITH players is started, not voided', () => {
+    fc.assert(
+      fc.property(
+        stakeArb,
+        fc.record({
+          id: fc.uuidV(4),
+          pastMs: fc.integer({ min: 1, max: 3_600_000 }),
+          entryCount: fc.integer({ min: 1, max: 50 }),
+        }),
+        (stake, roundProps) => {
+          const nonEmptyRound: GameRoundWithCount = {
+            id: roundProps.id,
+            stake,
+            status: 'pending',
+            start_time: new Date(Date.now() - roundProps.pastMs),
+            _count: { round_entries: roundProps.entryCount },
+          };
 
-            const result = currentExpireEmptyRounds({ overdueRounds: [nonEmptyRound] });
+          const result = currentExpireEmptyRounds({ overdueRounds: [nonEmptyRound] });
 
-            // Expected (correct) behavior: non-empty round is started
-            expect(result.startedRoundIds).toContain(nonEmptyRound.id);
-            expect(result.voidedRoundIds).not.toContain(nonEmptyRound.id);
-          },
-        ),
-        { numRuns: 100 },
-      );
-    },
-  );
+          // Expected (correct) behavior: non-empty round is started
+          expect(result.startedRoundIds).toContain(nonEmptyRound.id);
+          expect(result.voidedRoundIds).not.toContain(nonEmptyRound.id);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
 
-  it(
-    'PASSES on current code: mixed batch — empty rounds voided, non-empty rounds started',
-    () => {
-      fc.assert(
-        fc.property(
-          fc.array(stakeArb, { minLength: 1, maxLength: 3 }),
-          fc.array(stakeArb, { minLength: 1, maxLength: 3 }),
-          (emptyStakes, nonEmptyStakes) => {
-            const emptyRounds: GameRoundWithCount[] = emptyStakes.map((stake, i) => ({
-              id: `empty-${stake}-${i}`,
-              stake,
-              status: 'pending',
-              start_time: new Date(Date.now() - 60_000),
-              _count: { round_entries: 0 },
-            }));
+  it('PASSES on current code: mixed batch — empty rounds voided, non-empty rounds started', () => {
+    fc.assert(
+      fc.property(
+        fc.array(stakeArb, { minLength: 1, maxLength: 3 }),
+        fc.array(stakeArb, { minLength: 1, maxLength: 3 }),
+        (emptyStakes, nonEmptyStakes) => {
+          const emptyRounds: GameRoundWithCount[] = emptyStakes.map((stake, i) => ({
+            id: `empty-${stake}-${i}`,
+            stake,
+            status: 'pending',
+            start_time: new Date(Date.now() - 60_000),
+            _count: { round_entries: 0 },
+          }));
 
-            const nonEmptyRounds: GameRoundWithCount[] = nonEmptyStakes.map((stake, i) => ({
-              id: `nonempty-${stake}-${i}`,
-              stake,
-              status: 'pending',
-              start_time: new Date(Date.now() - 60_000),
-              _count: { round_entries: 3 },
-            }));
+          const nonEmptyRounds: GameRoundWithCount[] = nonEmptyStakes.map((stake, i) => ({
+            id: `nonempty-${stake}-${i}`,
+            stake,
+            status: 'pending',
+            start_time: new Date(Date.now() - 60_000),
+            _count: { round_entries: 3 },
+          }));
 
-            const result = currentExpireEmptyRounds({ overdueRounds: [...emptyRounds, ...nonEmptyRounds] });
+          const result = currentExpireEmptyRounds({ overdueRounds: [...emptyRounds, ...nonEmptyRounds] });
 
-            for (const r of emptyRounds) {
-              expect(result.voidedRoundIds).toContain(r.id);
-              expect(result.startedRoundIds).not.toContain(r.id);
-            }
+          for (const r of emptyRounds) {
+            expect(result.voidedRoundIds).toContain(r.id);
+            expect(result.startedRoundIds).not.toContain(r.id);
+          }
 
-            for (const r of nonEmptyRounds) {
-              expect(result.startedRoundIds).toContain(r.id);
-              expect(result.voidedRoundIds).not.toContain(r.id);
-            }
-          },
-        ),
-        { numRuns: 100 },
-      );
-    },
-  );
+          for (const r of nonEmptyRounds) {
+            expect(result.startedRoundIds).toContain(r.id);
+            expect(result.voidedRoundIds).not.toContain(r.id);
+          }
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -595,124 +573,74 @@ describe('Bug 2.2 — Zero-Player Auto-Start (ALREADY FIXED in current code)', (
 // ═══════════════════════════════════════════════════════════════════════════════
 
 describe('Bug 2.3 — Duplicate Pending: concurrent ensureRoundsExist creates two rounds', () => {
-  it(
-    'FIXED: two concurrent ensureRoundsExist() calls insert exactly ONE pending round (no duplicate)',
-    () => {
-      fc.assert(
-        fc.property(
-          stakeArb,
-          (stake) => {
-            const initialPendingRounds: GameRoundRow[] = [];
-            const activeRounds: GameRoundRow[] = [];
+  it('FIXED: two concurrent ensureRoundsExist() calls insert exactly ONE pending round (no duplicate)', () => {
+    fc.assert(
+      fc.property(stakeArb, (stake) => {
+        const initialPendingRounds: GameRoundRow[] = [];
+        const activeRounds: GameRoundRow[] = [];
 
-            // Fixed behavior: transaction re-check prevents double insert
-            const insertCount = fixedConcurrentEnsureRoundsExist(
-              initialPendingRounds,
-              activeRounds,
-              stake,
-            );
+        // Fixed behavior: transaction re-check prevents double insert
+        const insertCount = fixedConcurrentEnsureRoundsExist(initialPendingRounds, activeRounds, stake);
 
-            expect(insertCount).toBe(1);
-          },
-        ),
-        { numRuns: 100 },
-      );
-    },
-  );
+        expect(insertCount).toBe(1);
+      }),
+      { numRuns: 100 },
+    );
+  });
 
-  it(
-    'FIXED: concurrent ensureRoundsExist() calls insert exactly one pending round per stake',
-    () => {
-      fc.assert(
-        fc.property(
-          stakeArb,
-          (stake) => {
-            const initialPendingRounds: GameRoundRow[] = [];
-            const activeRounds: GameRoundRow[] = [];
+  it('FIXED: concurrent ensureRoundsExist() calls insert exactly one pending round per stake', () => {
+    fc.assert(
+      fc.property(stakeArb, (stake) => {
+        const initialPendingRounds: GameRoundRow[] = [];
+        const activeRounds: GameRoundRow[] = [];
 
-            // FIXED behavior: transaction re-check prevents double insert
-            const insertCount = fixedConcurrentEnsureRoundsExist(
-              initialPendingRounds,
-              activeRounds,
-              stake,
-            );
+        // FIXED behavior: transaction re-check prevents double insert
+        const insertCount = fixedConcurrentEnsureRoundsExist(initialPendingRounds, activeRounds, stake);
 
-            expect(insertCount).toBe(1);
-          },
-        ),
-        { numRuns: 100 },
-      );
-    },
-  );
+        expect(insertCount).toBe(1);
+      }),
+      { numRuns: 100 },
+    );
+  });
 
-  it(
-    'PRESERVATION: when pending round already exists, concurrent calls do NOT insert a duplicate',
-    () => {
-      fc.assert(
-        fc.property(
-          stakeArb,
-          fc.uuidV(4),
-          (stake, existingId) => {
-            // An existing pending round is already present for this stake
-            const initialPendingRounds: GameRoundRow[] = [
-              { id: existingId, stake, status: 'pending', start_time: new Date(Date.now() + LEAD_TIME_MS) },
-            ];
-            const activeRounds: GameRoundRow[] = [];
+  it('PRESERVATION: when pending round already exists, concurrent calls do NOT insert a duplicate', () => {
+    fc.assert(
+      fc.property(stakeArb, fc.uuidV(4), (stake, existingId) => {
+        // An existing pending round is already present for this stake
+        const initialPendingRounds: GameRoundRow[] = [
+          { id: existingId, stake, status: 'pending', start_time: new Date(Date.now() + LEAD_TIME_MS) },
+        ];
+        const activeRounds: GameRoundRow[] = [];
 
-            const unfixedCount = unfixedConcurrentEnsureRoundsExist(
-              initialPendingRounds,
-              activeRounds,
-              stake,
-            );
+        const unfixedCount = unfixedConcurrentEnsureRoundsExist(initialPendingRounds, activeRounds, stake);
 
-            const fixedCount = fixedConcurrentEnsureRoundsExist(
-              initialPendingRounds,
-              activeRounds,
-              stake,
-            );
+        const fixedCount = fixedConcurrentEnsureRoundsExist(initialPendingRounds, activeRounds, stake);
 
-            // Both unfixed and fixed should skip (pending already exists) — 0 inserts
-            expect(unfixedCount).toBe(0);
-            expect(fixedCount).toBe(0);
-          },
-        ),
-        { numRuns: 100 },
-      );
-    },
-  );
+        // Both unfixed and fixed should skip (pending already exists) — 0 inserts
+        expect(unfixedCount).toBe(0);
+        expect(fixedCount).toBe(0);
+      }),
+      { numRuns: 100 },
+    );
+  });
 
-  it(
-    'PRESERVATION: when active round exists, concurrent calls do NOT insert a pending round',
-    () => {
-      fc.assert(
-        fc.property(
-          stakeArb,
-          fc.uuidV(4),
-          (stake, activeId) => {
-            const initialPendingRounds: GameRoundRow[] = [];
-            const activeRounds: GameRoundRow[] = [
-              { id: activeId, stake, status: 'active', start_time: new Date(Date.now() - 30_000) },
-            ];
+  it('PRESERVATION: when active round exists, concurrent calls do NOT insert a pending round', () => {
+    fc.assert(
+      fc.property(stakeArb, fc.uuidV(4), (stake, activeId) => {
+        const initialPendingRounds: GameRoundRow[] = [];
+        const activeRounds: GameRoundRow[] = [
+          { id: activeId, stake, status: 'active', start_time: new Date(Date.now() - 30_000) },
+        ];
 
-            const unfixedCount = unfixedConcurrentEnsureRoundsExist(
-              initialPendingRounds,
-              activeRounds,
-              stake,
-            );
+        const unfixedCount = unfixedConcurrentEnsureRoundsExist(initialPendingRounds, activeRounds, stake);
 
-            const fixedCount = fixedConcurrentEnsureRoundsExist(
-              initialPendingRounds,
-              activeRounds,
-              stake,
-            );
+        const fixedCount = fixedConcurrentEnsureRoundsExist(initialPendingRounds, activeRounds, stake);
 
-            // Both skip — active round blocks creation
-            expect(unfixedCount).toBe(0);
-            expect(fixedCount).toBe(0);
-          },
-        ),
-        { numRuns: 100 },
-      );
-    },
-  );
+        // Both skip — active round blocks creation
+        expect(unfixedCount).toBe(0);
+        expect(fixedCount).toBe(0);
+      }),
+      { numRuns: 100 },
+    );
+  });
 });

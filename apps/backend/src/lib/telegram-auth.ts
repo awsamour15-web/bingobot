@@ -17,13 +17,8 @@ export interface TelegramUser {
 
 export class TelegramAuthError extends Error {
   constructor(
-    public readonly code:
-      | 'MISSING_HASH'
-      | 'INVALID_SIGNATURE'
-      | 'EXPIRED'
-      | 'MISSING_USER'
-      | 'INVALID_USER_JSON',
-    message: string
+    public readonly code: 'MISSING_HASH' | 'INVALID_SIGNATURE' | 'EXPIRED' | 'MISSING_USER' | 'INVALID_USER_JSON',
+    message: string,
   ) {
     super(message);
     this.name = 'TelegramAuthError';
@@ -53,10 +48,7 @@ const AUTH_MAX_AGE_SECONDS = 3600;
  *
  * @throws {TelegramAuthError} on any validation failure
  */
-export function verifyTelegramInitData(
-  initData: string,
-  botToken: string
-): TelegramUser {
+export function verifyTelegramInitData(initData: string, botToken: string): TelegramUser {
   // Step 1: Parse URL-encoded string
   const params = new URLSearchParams(initData);
 
@@ -77,9 +69,7 @@ export function verifyTelegramInitData(
   const secretKey = createHmac('sha256', 'WebAppData').update(botToken).digest();
 
   // Step 5: Compute expected hash
-  const computedHashBuffer = createHmac('sha256', secretKey)
-    .update(dataCheckString)
-    .digest();
+  const computedHashBuffer = createHmac('sha256', secretKey).update(dataCheckString).digest();
   const computedHashHex = computedHashBuffer.toString('hex');
 
   // Step 6: Constant-time comparison
@@ -87,14 +77,10 @@ export function verifyTelegramInitData(
   const isSameLength = receivedHashBuffer.length === computedHashBuffer.length;
   // Use timingSafeEqual only when lengths match to avoid throwing; treat mismatched
   // length as a failed comparison (still constant-time from attacker's perspective).
-  const hashesMatch =
-    isSameLength && timingSafeEqual(computedHashBuffer, receivedHashBuffer);
+  const hashesMatch = isSameLength && timingSafeEqual(computedHashBuffer, receivedHashBuffer);
 
   if (!hashesMatch) {
-    throw new TelegramAuthError(
-      'INVALID_SIGNATURE',
-      'initData hash verification failed'
-    );
+    throw new TelegramAuthError('INVALID_SIGNATURE', 'initData hash verification failed');
   }
 
   // Step 7: Validate auth_date freshness
@@ -103,10 +89,7 @@ export function verifyTelegramInitData(
   const nowSeconds = Math.floor(Date.now() / 1000);
 
   if (isNaN(authDate) || nowSeconds - authDate > AUTH_MAX_AGE_SECONDS) {
-    throw new TelegramAuthError(
-      'EXPIRED',
-      `initData auth_date is expired or missing (age: ${nowSeconds - authDate}s)`
-    );
+    throw new TelegramAuthError('EXPIRED', `initData auth_date is expired or missing (age: ${nowSeconds - authDate}s)`);
   }
 
   // Step 8: Parse user object
@@ -134,7 +117,7 @@ export function verifyTelegramInitData(
 export function buildSignedInitData(
   user: TelegramUser,
   botToken: string,
-  authDate: number = Math.floor(Date.now() / 1000)
+  authDate: number = Math.floor(Date.now() / 1000),
 ): string {
   const params = new URLSearchParams({
     auth_date: String(authDate),

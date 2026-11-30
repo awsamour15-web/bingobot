@@ -9,21 +9,27 @@ import { CartelaReservationService, CartelaAlreadyReservedError } from '../../se
 const MAX_SELECT = 2; // Same as in the service
 
 // Mock Prisma for property testing
-const mockReservations = new Map<string, {
-  id: string;
-  round_id: string;
-  cartela_number: number;
-  player_id: string;
-  expires_at: Date;
-  created_at: Date;
-}>();
+const mockReservations = new Map<
+  string,
+  {
+    id: string;
+    round_id: string;
+    cartela_number: number;
+    player_id: string;
+    expires_at: Date;
+    created_at: Date;
+  }
+>();
 
-const mockRoundEntries = new Map<string, {
-  round_id: string;
-  cartela_number: number;
-  player_id: string;
-  is_watching: boolean;
-}>();
+const mockRoundEntries = new Map<
+  string,
+  {
+    round_id: string;
+    cartela_number: number;
+    player_id: string;
+    is_watching: boolean;
+  }
+>();
 
 let nextId = 1;
 
@@ -32,39 +38,43 @@ const mockCartelaReservationService = {
   async reserve(roundId: string, playerId: string, cartelaNumber: number): Promise<void> {
     const key = `${roundId}:${cartelaNumber}`;
     const now = new Date();
-    
+
     // Clean up expired first
     for (const [k, reservation] of mockReservations) {
       if (reservation.round_id === roundId && reservation.expires_at <= now) {
         mockReservations.delete(k);
       }
     }
-    
+
     // Check if cartela is taken permanently
     const entryKey = `${roundId}:${cartelaNumber}`;
     if (mockRoundEntries.has(entryKey)) {
       throw new CartelaAlreadyReservedError(roundId, cartelaNumber);
     }
-    
+
     // Check existing reservation
     const existing = mockReservations.get(key);
     if (existing && existing.player_id !== playerId) {
       throw new CartelaAlreadyReservedError(roundId, cartelaNumber, existing.player_id);
     }
-    
+
     // Check MAX_SELECT limit if this is a new reservation
     if (!existing) {
-      const currentReservations = Array.from(mockReservations.values())
-        .filter(res => res.round_id === roundId && res.player_id === playerId).length;
-      const joinedCartelas = Array.from(mockRoundEntries.values())
-        .filter(entry => entry.round_id === roundId && entry.player_id === playerId && !entry.is_watching).length;
-      
+      const currentReservations = Array.from(mockReservations.values()).filter(
+        (res) => res.round_id === roundId && res.player_id === playerId,
+      ).length;
+      const joinedCartelas = Array.from(mockRoundEntries.values()).filter(
+        (entry) => entry.round_id === roundId && entry.player_id === playerId && !entry.is_watching,
+      ).length;
+
       const totalCount = currentReservations + joinedCartelas;
       if (totalCount >= MAX_SELECT) {
-        throw new Error(`Player ${playerId} has reached maximum limit of ${MAX_SELECT} cartelas in round ${roundId} (currently has ${totalCount})`);
+        throw new Error(
+          `Player ${playerId} has reached maximum limit of ${MAX_SELECT} cartelas in round ${roundId} (currently has ${totalCount})`,
+        );
       }
     }
-    
+
     // Create/update reservation
     mockReservations.set(key, {
       id: `res${nextId++}`,
@@ -72,41 +82,41 @@ const mockCartelaReservationService = {
       cartela_number: cartelaNumber,
       player_id: playerId,
       expires_at: new Date(now.getTime() + 30000), // 30 seconds
-      created_at: now
+      created_at: now,
     });
   },
 
   async release(roundId: string, playerId: string, cartelaNumber: number): Promise<void> {
     const key = `${roundId}:${cartelaNumber}`;
     const existing = mockReservations.get(key);
-    
+
     if (!existing || existing.player_id !== playerId) {
       throw new Error('Reservation not found');
     }
-    
+
     mockReservations.delete(key);
   },
 
-  async getTakenAndReserved(roundId: string): Promise<{ taken: number[], reserved: number[] }> {
+  async getTakenAndReserved(roundId: string): Promise<{ taken: number[]; reserved: number[] }> {
     const now = new Date();
-    
+
     // Clean expired
     for (const [key, reservation] of mockReservations) {
       if (reservation.round_id === roundId && reservation.expires_at <= now) {
         mockReservations.delete(key);
       }
     }
-    
+
     const taken = Array.from(mockRoundEntries.values())
-      .filter(entry => entry.round_id === roundId && !entry.is_watching)
-      .map(entry => entry.cartela_number);
-      
+      .filter((entry) => entry.round_id === roundId && !entry.is_watching)
+      .map((entry) => entry.cartela_number);
+
     const reserved = Array.from(mockReservations.values())
-      .filter(res => res.round_id === roundId)
-      .map(res => res.cartela_number);
-      
+      .filter((res) => res.round_id === roundId)
+      .map((res) => res.cartela_number);
+
     return { taken, reserved };
-  }
+  },
 };
 
 describe('Property: Cartela Reservation System', () => {
@@ -131,19 +141,19 @@ describe('Property: Cartela Reservation System', () => {
         async (roundId, playerId1, playerId2, cartelaNumber) => {
           // Ensure different players
           if (playerId1 === playerId2) return true;
-          
+
           // Player 1 reserves cartela
           await mockCartelaReservationService.reserve(roundId, playerId1, cartelaNumber);
-          
+
           // Player 2 should not be able to reserve the same cartela
-          await expect(
-            mockCartelaReservationService.reserve(roundId, playerId2, cartelaNumber)
-          ).rejects.toThrow(CartelaAlreadyReservedError);
-          
+          await expect(mockCartelaReservationService.reserve(roundId, playerId2, cartelaNumber)).rejects.toThrow(
+            CartelaAlreadyReservedError,
+          );
+
           return true;
-        }
+        },
       ),
-      { numRuns: 50 }
+      { numRuns: 50 },
     );
   });
 
@@ -156,16 +166,14 @@ describe('Property: Cartela Reservation System', () => {
         async (roundId, playerId, cartelaNumber) => {
           // Reserve cartela
           await mockCartelaReservationService.reserve(roundId, playerId, cartelaNumber);
-          
+
           // Same player can "reserve" again (extends reservation)
-          await expect(
-            mockCartelaReservationService.reserve(roundId, playerId, cartelaNumber)
-          ).resolves.not.toThrow();
-          
+          await expect(mockCartelaReservationService.reserve(roundId, playerId, cartelaNumber)).resolves.not.toThrow();
+
           return true;
-        }
+        },
       ),
-      { numRuns: 50 }
+      { numRuns: 50 },
     );
   });
 
@@ -182,15 +190,15 @@ describe('Property: Cartela Reservation System', () => {
               round_id: roundId,
               cartela_number: num,
               player_id: `player${i}`,
-              is_watching: false
+              is_watching: false,
             });
           });
-          
+
           // Simulate reserved cartelas (only those not already taken)
           // Remove duplicates and limit to ensure we don't exceed MAX_SELECT per player
-          const availableForReservation = [...new Set(reservedNums)].filter(num => !takenNums.includes(num));
+          const availableForReservation = [...new Set(reservedNums)].filter((num) => !takenNums.includes(num));
           const playerReservations = new Map<string, number>();
-          
+
           for (let i = 0; i < availableForReservation.length; i++) {
             const num = availableForReservation[i];
             if (num !== undefined) {
@@ -198,7 +206,7 @@ describe('Property: Cartela Reservation System', () => {
               const basePlayerId = Math.floor(i / MAX_SELECT);
               const playerId = `reserving_player${basePlayerId}`;
               const currentCount = playerReservations.get(playerId) || 0;
-              
+
               if (currentCount < MAX_SELECT) {
                 try {
                   await mockCartelaReservationService.reserve(roundId, playerId, num);
@@ -212,29 +220,29 @@ describe('Property: Cartela Reservation System', () => {
               }
             }
           }
-          
+
           const { taken, reserved } = await mockCartelaReservationService.getTakenAndReserved(roundId);
-          
+
           // All cartela numbers 1-800
           const allCartelas = Array.from({ length: 800 }, (_, i) => i + 1);
           const unavailableSet = new Set([...taken, ...reserved]);
-          const available = allCartelas.filter(n => !unavailableSet.has(n));
-          
+          const available = allCartelas.filter((n) => !unavailableSet.has(n));
+
           // Property: No overlap between available and unavailable
           for (const num of available) {
             expect(taken).not.toContain(num);
             expect(reserved).not.toContain(num);
           }
-          
+
           // Property: All unavailable cartelas are either taken or reserved
           for (const num of [...taken, ...reserved]) {
             expect(available).not.toContain(num);
           }
-          
+
           return true;
-        }
+        },
       ),
-      { numRuns: 30 }
+      { numRuns: 30 },
     );
   });
 
@@ -247,22 +255,22 @@ describe('Property: Cartela Reservation System', () => {
         async (roundId, playerId, cartelaNumber) => {
           // Reserve cartela
           await mockCartelaReservationService.reserve(roundId, playerId, cartelaNumber);
-          
+
           // Verify it's reserved
           const { reserved: beforeRelease } = await mockCartelaReservationService.getTakenAndReserved(roundId);
           expect(beforeRelease).toContain(cartelaNumber);
-          
+
           // Release reservation
           await mockCartelaReservationService.release(roundId, playerId, cartelaNumber);
-          
+
           // Verify it's no longer reserved
           const { reserved: afterRelease } = await mockCartelaReservationService.getTakenAndReserved(roundId);
           expect(afterRelease).not.toContain(cartelaNumber);
-          
+
           return true;
-        }
+        },
       ),
-      { numRuns: 50 }
+      { numRuns: 50 },
     );
   });
 
@@ -278,18 +286,18 @@ describe('Property: Cartela Reservation System', () => {
             round_id: roundId,
             cartela_number: cartelaNumber,
             player_id: playerId,
-            is_watching: false
+            is_watching: false,
           });
-          
+
           // Should not be able to reserve a taken cartela
-          await expect(
-            mockCartelaReservationService.reserve(roundId, 'another_player', cartelaNumber)
-          ).rejects.toThrow(CartelaAlreadyReservedError);
-          
+          await expect(mockCartelaReservationService.reserve(roundId, 'another_player', cartelaNumber)).rejects.toThrow(
+            CartelaAlreadyReservedError,
+          );
+
           return true;
-        }
+        },
       ),
-      { numRuns: 50 }
+      { numRuns: 50 },
     );
   });
 });

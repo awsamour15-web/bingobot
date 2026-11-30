@@ -37,11 +37,6 @@ model Player {
   round_bonus_wins        RoundBonusWinner[]
   wallets                 Wallet[]
   bonus_distributions     PromotionBonusDistribution[]
-  crash_bets              CrashBet[]
-  slot_spins              SlotSpin[]
-  keno_bets               KenoBet[]
-  plinko_bets             PlinkoBet[]
-  royal_drop_bets         RoyalDropBet[]
   deposit_attempts        DepositAttempt[]
   astech_sessions         AsTechSession[]
   astech_transactions     AsTechTransaction[]
@@ -488,17 +483,6 @@ enum WithdrawalStatus {
   rejected
 }
 
-enum CrashStatus {
-  waiting
-  running
-  crashed
-}
-
-enum SlotSpinStatus {
-  win
-  loss
-}
-
 enum PromotionContentType {
   text
   image
@@ -517,120 +501,6 @@ enum PromotionScheduleFrequency {
   daily
   weekly
   monthly
-}
-
-// ─── Crash Game ───────────────────────────────────────────────────────────────
-
-model CrashRound {
-  id           String          @id @default(uuid())
-  status       CrashStatus     @default(waiting)
-  crash_point  Float?          // multiplier at which it crashed (null until crashed)
-  started_at   DateTime?
-  crashed_at   DateTime?
-  created_at   DateTime        @default(now())
-  bets         CrashBet[]
-
-  @@index([status])
-  @@index([created_at])
-  @@map("crash_rounds")
-}
-
-model CrashBet {
-  id           String      @id @default(uuid())
-  round_id     String
-  player_id    String
-  slot         Int         @default(1)  // 1 or 2 — supports dual-bet panels
-  bet_amount   Decimal     @db.Decimal(14, 2)
-  cashout_at   Float?      // multiplier at cashout (null = not cashed out yet / bust)
-  payout       Decimal?    @db.Decimal(14, 2)
-  created_at   DateTime    @default(now())
-  round        CrashRound  @relation(fields: [round_id], references: [id])
-  player       Player      @relation(fields: [player_id], references: [id])
-
-  @@unique([round_id, player_id, slot])
-  @@index([round_id])
-  @@index([player_id])
-  @@map("crash_bets")
-}
-
-// ─── Slots Game ───────────────────────────────────────────────────────────────
-
-model SlotSpin {
-  id              String         @id @default(uuid())
-  player_id       String
-  bet_amount      Decimal        @db.Decimal(14, 2)
-  reels           Json           // number[][] — 3 columns × 3 rows symbol indices
-  multiplier_reel Int            @default(1)
-  payline_wins    Json           // { line: number, symbols: number[], payout: number }[]
-  total_win       Decimal        @default(0) @db.Decimal(14, 2)
-  status          SlotSpinStatus
-  gamble_result   Json?          // { guess: 'red'|'black', actual: 'red'|'black', won: bool, payout: number } | null
-  created_at      DateTime       @default(now())
-  player          Player         @relation(fields: [player_id], references: [id])
-
-  @@index([player_id])
-  @@index([created_at])
-  @@map("slot_spins")
-}
-
-// ─── Keno Game ─────────────────────────────────────────────────────────────
-
-enum KenoStatus {
-  betting
-  drawing
-  finished
-}
-
-model KenoRound {
-  id              String     @id @default(uuid())
-  status          KenoStatus @default(betting)
-  drawn_numbers   Int[]
-  betting_ends_at DateTime
-  started_at      DateTime?
-  finished_at     DateTime?
-  created_at      DateTime   @default(now())
-  bets            KenoBet[]
-
-  @@index([status])
-  @@index([created_at])
-  @@map("keno_rounds")
-}
-
-model KenoBet {
-  id              String    @id @default(uuid())
-  round_id        String
-  player_id       String
-  picked_numbers  Int[]
-  bet_amount      Decimal   @db.Decimal(14, 2)
-  matched         Int?
-  payout          Decimal?  @db.Decimal(14, 2)
-  created_at      DateTime  @default(now())
-  round           KenoRound @relation(fields: [round_id], references: [id])
-  player          Player    @relation(fields: [player_id], references: [id])
-
-  @@index([round_id])
-  @@index([player_id])
-  @@map("keno_bets")
-}
-
-// ─── Plinko Game ──────────────────────────────────────────────────────────────
-
-model PlinkoBet {
-  id          String   @id @default(uuid())
-  player_id   String
-  bet_amount  Decimal  @db.Decimal(14, 2)
-  rows        Int      // 8, 12, or 16
-  risk        String   // 'low' | 'medium' | 'high'
-  path        Int[]    // 0=left, 1=right for each peg row
-  slot        Int      // final slot index (0-based)
-  multiplier  Float
-  payout      Decimal  @db.Decimal(14, 2)
-  created_at  DateTime @default(now())
-  player      Player   @relation(fields: [player_id], references: [id])
-
-  @@index([player_id])
-  @@index([created_at])
-  @@map("plinko_bets")
 }
 
 // ─── Cashier ──────────────────────────────────────────────────────────────────
@@ -653,24 +523,6 @@ model SystemSetting {
   updated_at DateTime @updatedAt
 
   @@map("system_settings")
-}
-
-// ─── Royal Drop Game ──────────────────────────────────────────────────────────
-
-model RoyalDropBet {
-  id                 String   @id @default(uuid())
-  player_id          String
-  bet_amount         Decimal  @db.Decimal(14, 2)
-  cashout_multiplier Float    @default(0.0)
-  payout             Decimal? @db.Decimal(14, 2)
-  bonus_triggered    Boolean  @default(false)
-  status             String   @default("pending")
-  created_at         DateTime @default(now())
-  player             Player   @relation(fields: [player_id], references: [id])
-
-  @@index([player_id])
-  @@index([created_at])
-  @@map("royal_drop_bets")
 }
 
 // ─── Gregmorn Hub (SoftAPI) Integration ──────────────────────────────────────

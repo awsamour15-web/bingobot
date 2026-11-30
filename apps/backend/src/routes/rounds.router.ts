@@ -15,7 +15,12 @@ import {
   PlayerSuspendedError,
   RoundNotFoundError,
 } from '../services/game-round.service.js';
-import { CartelaReservationService, CartelaAlreadyReservedError, MaxCartelaLimitExceededError, ReservationNotFoundError } from '../services/cartela-reservation.service.js';
+import {
+  CartelaReservationService,
+  CartelaAlreadyReservedError,
+  MaxCartelaLimitExceededError,
+  ReservationNotFoundError,
+} from '../services/cartela-reservation.service.js';
 import { InsufficientFundsError } from '../services/wallet.service.js';
 import { WalletType, TxType } from '@mada/shared';
 import type { RoundListItem, RoundDetail, JoinRoundResponse, CartelaAvailability } from '@mada/shared';
@@ -50,25 +55,26 @@ router.get('/', async (_req: Request, res: Response): Promise<void> => {
   ]);
 
   const jackpotStakes: number[] = (() => {
-    try { return JSON.parse(jackpotSetting?.value ?? '[]') as number[]; }
-    catch { return []; }
+    try {
+      return JSON.parse(jackpotSetting?.value ?? '[]') as number[];
+    } catch {
+      return [];
+    }
   })();
 
-  const cappedCartelaCount = activeCartelaCount >= 1
-    ? Math.min(activeCartelaCount, TOTAL_CARTELAS)
-    : TOTAL_CARTELAS;
+  const cappedCartelaCount = activeCartelaCount >= 1 ? Math.min(activeCartelaCount, TOTAL_CARTELAS) : TOTAL_CARTELAS;
 
   // Deduplicate: per stake, prefer the active round over pending, and the
   // most-recently-started round if there are multiple actives (shouldn't happen
   // normally, but guards against the brief scheduler race window).
-  const bestByStake = new Map<number, typeof rounds[number]>();
+  const bestByStake = new Map<number, (typeof rounds)[number]>();
   for (const r of rounds) {
     const stakeNum = Number(r.stake);
     const existing = bestByStake.get(stakeNum);
     if (!existing) {
       bestByStake.set(stakeNum, r);
     } else {
-      const rankStatus = (s: string) => s === 'active' ? 1 : 0;
+      const rankStatus = (s: string) => (s === 'active' ? 1 : 0);
       if (rankStatus(r.status) > rankStatus(existing.status)) {
         bestByStake.set(stakeNum, r);
       }
@@ -240,9 +246,7 @@ router.post('/:id/join-batch', async (req: Request, res: Response): Promise<void
     !Array.isArray(body?.cartelaNumbers) ||
     body.cartelaNumbers.length === 0 ||
     body.cartelaNumbers.length > 3 ||
-    !body.cartelaNumbers.every(
-      (n) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= TOTAL_CARTELAS,
-    )
+    !body.cartelaNumbers.every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= TOTAL_CARTELAS)
   ) {
     res.status(400).json({
       error: 'BAD_REQUEST',
@@ -322,7 +326,7 @@ router.post('/:id/join', async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const cartelaNumber = body.cartelaNumber as number;
+  const cartelaNumber = body.cartelaNumber;
 
   try {
     await GameRoundService.join(id, playerId, cartelaNumber, WalletType.main);
@@ -390,14 +394,21 @@ router.delete('/:id/leave/:cartelaNumber', async (req: Request, res: Response): 
         where: { id },
         select: { id: true, status: true, stake: true, commission_pct: true },
       });
-      if (!round) { res.status(404).json({ error: 'NOT_FOUND', message: 'Round not found' }); return; }
-      if (round.status !== 'pending') { res.status(409).json({ error: 'ROUND_NOT_PENDING', message: 'Round has already started — cannot leave' }); return; }
+      if (!round) {
+        res.status(404).json({ error: 'NOT_FOUND', message: 'Round not found' });
+        return;
+      }
+      if (round.status !== 'pending') {
+        res.status(409).json({ error: 'ROUND_NOT_PENDING', message: 'Round has already started — cannot leave' });
+        return;
+      }
 
       const entry = await tx.roundEntry.findUnique({
         where: { round_id_cartela_number: { round_id: id, cartela_number: cartelaNumber } },
       });
       if (!entry || entry.player_id !== playerId) {
-        res.status(404).json({ error: 'ENTRY_NOT_FOUND', message: 'Cartela entry not found' }); return;
+        res.status(404).json({ error: 'ENTRY_NOT_FOUND', message: 'Cartela entry not found' });
+        return;
       }
 
       // Remove entry — no refund needed, payment is collected at round start
@@ -419,9 +430,13 @@ router.delete('/:id/leave/:cartelaNumber', async (req: Request, res: Response): 
         void GameRoundService._onCartelaUnreserved(id, [cartelaNumber]);
       }
       const wallets = await prisma.wallet.findMany({ where: { player_id: playerId } });
-      const main = wallets.find(w => w.type === 'main');
-      const play = wallets.find(w => w.type === 'play');
-      res.status(200).json({ ok: true, mainWalletBalance: Number(main?.balance ?? 0), playWalletBalance: Number(play?.balance ?? 0) });
+      const main = wallets.find((w) => w.type === 'main');
+      const play = wallets.find((w) => w.type === 'play');
+      res.status(200).json({
+        ok: true,
+        mainWalletBalance: Number(main?.balance ?? 0),
+        playWalletBalance: Number(play?.balance ?? 0),
+      });
     }
   } catch (err) {
     if (!res.headersSent) {
@@ -440,7 +455,12 @@ router.post('/:id/reserve', async (req: Request, res: Response): Promise<void> =
   const body = req.body as { cartelaNumber?: unknown };
 
   const cartelaNumber = body?.cartelaNumber;
-  if (typeof cartelaNumber !== 'number' || !Number.isInteger(cartelaNumber) || cartelaNumber < 1 || cartelaNumber > TOTAL_CARTELAS) {
+  if (
+    typeof cartelaNumber !== 'number' ||
+    !Number.isInteger(cartelaNumber) ||
+    cartelaNumber < 1 ||
+    cartelaNumber > TOTAL_CARTELAS
+  ) {
     res.status(400).json({ error: 'BAD_REQUEST', message: 'Invalid cartelaNumber' });
     return;
   }

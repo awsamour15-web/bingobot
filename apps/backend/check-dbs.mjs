@@ -6,7 +6,7 @@ const NEON_URL = 'postgresql://neondb_owner:npg_haZGQOu3M1jT@ep-raspy-sound-axdq
 async function checkDB(name, url) {
   const prisma = new PrismaClient({ datasources: { db: { url } } });
   try {
-    const [players, wallets, transactions, gameRounds, agents, pendingDeposits, pendingWithdrawals, admins, crashRounds, slotSpins, kenoRounds] = await Promise.all([
+    const [players, wallets, transactions, gameRounds, agents, pendingDeposits, pendingWithdrawals, admins] = await Promise.all([
       prisma.player.count(),
       prisma.wallet.count(),
       prisma.transaction.count(),
@@ -15,9 +15,6 @@ async function checkDB(name, url) {
       prisma.pendingDeposit.count(),
       prisma.pendingWithdrawal.count(),
       prisma.admin.count(),
-      prisma.crashRound.count().catch(() => 'n/a'),
-      prisma.slotSpin.count().catch(() => 'n/a'),
-      prisma.kenoRound.count().catch(() => 'n/a'),
     ]);
     console.log(`\n✅ ${name}: CONNECTED`);
     console.log(`   players:          ${players}`);
@@ -28,9 +25,6 @@ async function checkDB(name, url) {
     console.log(`   pendingDeposits:  ${pendingDeposits}`);
     console.log(`   pendingWithdrawals:${pendingWithdrawals}`);
     console.log(`   admins:           ${admins}`);
-    console.log(`   crashRounds:      ${crashRounds}`);
-    console.log(`   slotSpins:        ${slotSpins}`);
-    console.log(`   kenoRounds:       ${kenoRounds}`);
   } catch (e) {
     console.log(`\n❌ ${name}: FAILED`);
     console.log(`   ${e.message.split('\n')[0]}`);

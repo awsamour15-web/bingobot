@@ -37,11 +37,7 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const token = jwt.sign(
-    { cashierId: cashier.id, role: 'cashier' },
-    jwtSecret,
-    { expiresIn: '12h' },
-  );
+  const token = jwt.sign({ cashierId: cashier.id, role: 'cashier' }, jwtSecret, { expiresIn: '12h' });
 
   res.status(200).json({ token, cashierId: cashier.id, displayName: cashier.display_name });
 });

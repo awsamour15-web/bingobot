@@ -69,9 +69,7 @@ describe('Property 14: Referral Link Uniqueness', () => {
   it('distinct players have distinct referral identifiers embedded in their links', () => {
     fc.assert(
       fc.property(distinctTelegramIdsArb, (telegramIds) => {
-        const identifiers = telegramIds.map((id) =>
-          extractReferralIdentifier(buildReferralLink(id)),
-        );
+        const identifiers = telegramIds.map((id) => extractReferralIdentifier(buildReferralLink(id)));
 
         // All referral identifiers must be unique
         const uniqueIdentifiers = new Set(identifiers);
@@ -133,11 +131,11 @@ interface ReferralWallet {
 }
 
 interface ReferralTx {
-  fromPlayerId: string;   // the player whose round completed
-  toReferrerId: string;   // the referrer who receives the commission
+  fromPlayerId: string; // the player whose round completed
+  toReferrerId: string; // the referrer who receives the commission
   type: 'referral_commission';
   amount: number;
-  referenceId: string;    // roundId
+  referenceId: string; // roundId
 }
 
 function simulateCreditCommission(
@@ -174,11 +172,11 @@ describe('Property 15: Referral Commission Credited on Paid Round Completion', (
   it('referrer balance increases by exactly stake × commission_pct / 100 after a paid round', () => {
     fc.assert(
       fc.property(
-        fc.uuid(),                                                // playerId
-        fc.uuid(),                                               // referrerId
-        fc.uuid(),                                               // roundId
+        fc.uuid(), // playerId
+        fc.uuid(), // referrerId
+        fc.uuid(), // roundId
         fc.float({ min: Math.fround(1), max: Math.fround(1_000), noNaN: true }), // stake
-        fc.float({ min: Math.fround(0.1), max: Math.fround(50), noNaN: true }),  // commissionPct
+        fc.float({ min: Math.fround(0.1), max: Math.fround(50), noNaN: true }), // commissionPct
         fc.float({ min: Math.fround(0), max: Math.fround(10_000), noNaN: true }), // referrerInitialBalance
         (playerId, referrerId, roundId, stake, commissionPct, initialBalance) => {
           const { referrerBalance, tx } = simulateCreditCommission(
@@ -241,14 +239,7 @@ describe('Property 15: Referral Commission Credited on Paid Round Completion', (
         fc.float({ min: Math.fround(1), max: Math.fround(1_000), noNaN: true }),
         fc.float({ min: Math.fround(0), max: Math.fround(100), noNaN: true }),
         (stake, commissionPct) => {
-          const { tx } = simulateCreditCommission(
-            'player-1',
-            'referrer-1',
-            'round-1',
-            stake,
-            commissionPct,
-            0,
-          );
+          const { tx } = simulateCreditCommission('player-1', 'referrer-1', 'round-1', stake, commissionPct, 0);
 
           if (commissionPct > 0) {
             expect(tx?.amount).toBeCloseTo(stake * (commissionPct / 100), 5);

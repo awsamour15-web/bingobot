@@ -6,7 +6,9 @@ import { AgentService, agentInviteLink, playerInviteLink } from '../../services/
 
 // Mock the AgentService
 vi.mock('../../services/agent.service.js', async () => {
-  const actual = await vi.importActual<typeof import('../../services/agent.service.js')>('../../services/agent.service.js');
+  const actual = await vi.importActual<typeof import('../../services/agent.service.js')>(
+    '../../services/agent.service.js',
+  );
   return {
     ...actual,
     AgentService: {
@@ -32,26 +34,40 @@ describe('Agent Self-Service Router', () => {
     it('should mock getDashboardStats to return dashboard stats', async () => {
       const mockStats = {
         totalPlayersInvited: 5,
-        totalCommission: 100.00,
-        weeklyCommission: 25.00,
-        dailyCommission: 10.00,
-        players: []
+        totalCommission: 100.0,
+        weeklyCommission: 25.0,
+        dailyCommission: 10.0,
+        players: [],
       };
-      
+
       (AgentService.getDashboardStats as Mock).mockResolvedValue(mockStats);
-      
+
       const result = await AgentService.getDashboardStats('test-agent-id');
       expect(result).toEqual(mockStats);
       expect(AgentService.getDashboardStats).toHaveBeenCalledWith('test-agent-id');
     });
 
     it('should generate the correct activation link for agent onboarding', () => {
-      expect(agentInviteLink('agent-123')).toBe('https://t.me/MadaBingoBot?start=agent_agent-123');
+      vi.stubEnv('BOT_USERNAME', 'MadaBingoBot');
+      try {
+        expect(agentInviteLink('agent-123')).toBe('https://t.me/MadaBingoBot?start=agent_agent-123');
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it('should return [BOT_USERNAME_NOT_CONFIGURED] when BOT_USERNAME is not set', () => {
+      vi.stubEnv('BOT_USERNAME', '');
+      try {
+        expect(agentInviteLink('agent-123')).toBe('[BOT_USERNAME_NOT_CONFIGURED]');
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
 
     it('should mock playerInviteLink to return invite link', async () => {
       (playerInviteLink as Mock).mockReturnValue('https://t.me/testbot?start=ref_agent_123');
-      
+
       const result = playerInviteLink('test-agent-id');
       expect(result).toBe('https://t.me/testbot?start=ref_agent_123');
       expect(playerInviteLink).toHaveBeenCalledWith('test-agent-id');

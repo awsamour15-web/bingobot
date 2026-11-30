@@ -60,54 +60,71 @@ export default function WebLoginScreen({ onSuccess }: Props) {
     }
   }, [phone, onSuccess]);
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') handleLogin();
-  }, [handleLogin]);
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter') handleLogin();
+    },
+    [handleLogin],
+  );
 
   return (
-    <div style={{
-      minHeight: '100dvh',
-      background: `radial-gradient(ellipse at 60% 0%, rgba(124,58,237,0.18) 0%, transparent 60%),
+    <div
+      style={{
+        minHeight: '100dvh',
+        background: `radial-gradient(ellipse at 60% 0%, rgba(124,58,237,0.18) 0%, transparent 60%),
                    radial-gradient(ellipse at 10% 80%, rgba(224,64,251,0.12) 0%, transparent 50%),
                    ${C.bg}`,
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '24px 20px',
-      fontFamily: "'Nunito', sans-serif",
-    }}>
-
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '24px 20px',
+        fontFamily: "'Nunito', sans-serif",
+      }}
+    >
       {/* Logo */}
-      <div style={{
-        width: 72, height: 72, borderRadius: 22,
-        background: 'linear-gradient(135deg, #7c3aed, #e040fb)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: 28, fontWeight: 900, color: '#fff',
-        boxShadow: '0 8px 32px rgba(124,58,237,0.45)',
-        marginBottom: 20,
-        letterSpacing: -1,
-      }}>FB</div>
+      <div
+        style={{
+          width: 72,
+          height: 72,
+          borderRadius: 22,
+          background: 'linear-gradient(135deg, #7c3aed, #e040fb)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: 28,
+          fontWeight: 900,
+          color: '#fff',
+          boxShadow: '0 8px 32px rgba(124,58,237,0.45)',
+          marginBottom: 20,
+          letterSpacing: -1,
+        }}
+      >
+        FB
+      </div>
 
       <div style={{ fontSize: 26, fontWeight: 900, color: C.text, marginBottom: 6, letterSpacing: -0.5 }}>
         Mada Bingo
       </div>
-      <div style={{ fontSize: 13, color: C.muted, marginBottom: 36, textAlign: 'center', maxWidth: 280, lineHeight: 1.6 }}>
+      <div
+        style={{ fontSize: 13, color: C.muted, marginBottom: 36, textAlign: 'center', maxWidth: 280, lineHeight: 1.6 }}
+      >
         Enter your registered phone number to continue playing
       </div>
 
       {/* Login card */}
-      <div style={{
-        width: '100%', maxWidth: 360,
-        background: C.surface,
-        border: `1px solid ${C.border}`,
-        borderRadius: 24,
-        padding: '28px 24px',
-        boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
-      }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: C.text, marginBottom: 16 }}>
-          📱 Sign in with Phone
-        </div>
+      <div
+        style={{
+          width: '100%',
+          maxWidth: 360,
+          background: C.surface,
+          border: `1px solid ${C.border}`,
+          borderRadius: 24,
+          padding: '28px 24px',
+          boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+        }}
+      >
+        <div style={{ fontSize: 15, fontWeight: 800, color: C.text, marginBottom: 16 }}>📱 Sign in with Phone</div>
 
         {/* Phone input */}
         <div style={{ marginBottom: 12 }}>
@@ -118,7 +135,10 @@ export default function WebLoginScreen({ onSuccess }: Props) {
             type="tel"
             inputMode="numeric"
             value={phone}
-            onChange={e => { setPhone(e.target.value); setError(null); }}
+            onChange={(e) => {
+              setPhone(e.target.value);
+              setError(null);
+            }}
             onKeyDown={handleKeyDown}
             placeholder="09xxxxxxxx"
             autoFocus
@@ -140,13 +160,18 @@ export default function WebLoginScreen({ onSuccess }: Props) {
 
         {/* Error */}
         {error && (
-          <div style={{
-            padding: '11px 14px', borderRadius: 12,
-            background: 'rgba(248,113,113,0.1)',
-            border: '1px solid rgba(248,113,113,0.3)',
-            color: C.red, fontSize: 13, lineHeight: 1.5,
-            marginBottom: 14,
-          }}>
+          <div
+            style={{
+              padding: '11px 14px',
+              borderRadius: 12,
+              background: 'rgba(248,113,113,0.1)',
+              border: '1px solid rgba(248,113,113,0.3)',
+              color: C.red,
+              fontSize: 13,
+              lineHeight: 1.5,
+              marginBottom: 14,
+            }}
+          >
             {error}
           </div>
         )}
@@ -160,9 +185,7 @@ export default function WebLoginScreen({ onSuccess }: Props) {
             padding: '15px 0',
             borderRadius: 14,
             border: 'none',
-            background: loading || !phone.trim()
-              ? C.surface2
-              : 'linear-gradient(135deg, #7c3aed, #e040fb)',
+            background: loading || !phone.trim() ? C.surface2 : 'linear-gradient(135deg, #7c3aed, #e040fb)',
             color: loading || !phone.trim() ? C.dim : '#fff',
             fontWeight: 900,
             fontSize: 15,
@@ -177,19 +200,25 @@ export default function WebLoginScreen({ onSuccess }: Props) {
       </div>
 
       {/* How-to register note */}
-      <div style={{
-        marginTop: 28, width: '100%', maxWidth: 360,
-        background: 'rgba(124,58,237,0.08)',
-        border: '1px solid rgba(124,58,237,0.2)',
-        borderRadius: 18,
-        padding: '18px 20px',
-      }}>
+      <div
+        style={{
+          marginTop: 28,
+          width: '100%',
+          maxWidth: 360,
+          background: 'rgba(124,58,237,0.08)',
+          border: '1px solid rgba(124,58,237,0.2)',
+          borderRadius: 18,
+          padding: '18px 20px',
+        }}
+      >
         <div style={{ fontSize: 12, fontWeight: 800, color: '#a78bfa', marginBottom: 10, letterSpacing: 0.4 }}>
           DON'T HAVE AN ACCOUNT?
         </div>
         <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.9 }}>
-          1. Open <span style={{ color: C.text, fontWeight: 700 }}>@MadaBingoBot</span> in Telegram<br />
-          2. Tap <span style={{ color: C.text, fontWeight: 700 }}>Register 📝</span> and share your phone<br />
+          1. Open <span style={{ color: C.text, fontWeight: 700 }}>@MadaBingoBot</span> in Telegram
+          <br />
+          2. Tap <span style={{ color: C.text, fontWeight: 700 }}>Register 📝</span> and share your phone
+          <br />
           3. Come back here and sign in 🎮
         </div>
       </div>

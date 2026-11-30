@@ -12,11 +12,7 @@ const router: RouterType = Router();
 router.use(jwtAuthMiddleware);
 
 // Helper: map round status + winner to result string
-function toResult(
-  status: string,
-  playerId: string,
-  winnerPlayerId: string | null,
-): HistoryEntry['result'] {
+function toResult(status: string, playerId: string, winnerPlayerId: string | null): HistoryEntry['result'] {
   if (status === 'cancelled') return 'cancelled';
   if (status === 'void') return 'void';
   if (winnerPlayerId === playerId) return 'win';
@@ -49,8 +45,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
   const items: HistoryEntry[] = entries.map((entry) => {
     const round = entry.round;
     const result = toResult(round.status, playerId, round.winner_player_id);
-    const prize =
-      result === 'win' ? Number(round.derash) : 0;
+    const prize = result === 'win' ? Number(round.derash) : 0;
 
     return {
       roundId: round.id,

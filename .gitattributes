@@ -1,0 +1,31 @@
+# Normalize line endings for all text files to LF in the repository.
+* text=auto eol=lf
+
+# Explicitly mark binary files (do not normalize).
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.webp binary
+*.svg  binary
+*.bmp  binary
+*.tif  binary
+*.tiff binary
+*.wav  binary
+*.mp3  binary
+*.ogg  binary
+*.mp4  binary
+*.webm binary
+*.pdf  binary
+*.zip  binary
+*.gz   binary
+*.tar  binary
+*.woff binary
+*.woff2 binary
+*.ttf  binary
+*.otf  binary
+*.eot  binary
+*.node binary
+*.dll  binary
+*.exe  binary

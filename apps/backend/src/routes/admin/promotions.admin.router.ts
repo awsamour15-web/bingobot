@@ -15,12 +15,12 @@ const router: RouterType = Router();
 // ─── File magic byte signatures for validation ────────────────────────────────
 // MIME type from the client can be spoofed — verify actual file content.
 const MAGIC_BYTES: Record<string, { bytes: number[]; mask?: number[] }[]> = {
-  'image/jpeg': [{ bytes: [0xFF, 0xD8, 0xFF] }],
-  'image/png':  [{ bytes: [0x89, 0x50, 0x4E, 0x47] }],
+  'image/jpeg': [{ bytes: [0xff, 0xd8, 0xff] }],
+  'image/png': [{ bytes: [0x89, 0x50, 0x4e, 0x47] }],
   'image/webp': [{ bytes: [0x52, 0x49, 0x46, 0x46] }], // RIFF....WEBP
-  'image/gif':  [{ bytes: [0x47, 0x49, 0x46, 0x38] }], // GIF8
-  'video/mp4':  [
-    { bytes: [0x66, 0x74, 0x79, 0x70], mask: [0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF] }, // ftyp at offset 4
+  'image/gif': [{ bytes: [0x47, 0x49, 0x46, 0x38] }], // GIF8
+  'video/mp4': [
+    { bytes: [0x66, 0x74, 0x79, 0x70], mask: [0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff] }, // ftyp at offset 4
   ],
 };
 
@@ -54,7 +54,10 @@ const upload = multer({
 // Requires MEDIA_UPLOAD_CHAT_ID env var (any chat/channel the bot is a member of)
 router.post('/upload-media', upload.single('file'), async (req: Request, res: Response): Promise<void> => {
   try {
-    if (!req.file) { res.status(400).json({ error: 'NO_FILE', message: 'No file provided' }); return; }
+    if (!req.file) {
+      res.status(400).json({ error: 'NO_FILE', message: 'No file provided' });
+      return;
+    }
 
     // Validate actual file content against magic bytes (MIME type from client can be spoofed)
     if (!validateMagicBytes(req.file.buffer, req.file.mimetype)) {
@@ -62,10 +65,16 @@ router.post('/upload-media', upload.single('file'), async (req: Request, res: Re
       return;
     }
 
-    if (!bot) { res.status(503).json({ error: 'BOT_UNAVAILABLE', message: 'Bot not initialized' }); return; }
+    if (!bot) {
+      res.status(503).json({ error: 'BOT_UNAVAILABLE', message: 'Bot not initialized' });
+      return;
+    }
 
     const chatId = process.env['MEDIA_UPLOAD_CHAT_ID'];
-    if (!chatId) { res.status(503).json({ error: 'NO_UPLOAD_CHAT', message: 'MEDIA_UPLOAD_CHAT_ID not configured' }); return; }
+    if (!chatId) {
+      res.status(503).json({ error: 'NO_UPLOAD_CHAT', message: 'MEDIA_UPLOAD_CHAT_ID not configured' });
+      return;
+    }
 
     const inputFile = new InputFile(req.file.buffer, req.file.originalname);
     const mime = req.file.mimetype;
@@ -134,13 +143,15 @@ router.get('/', async (_req: Request, res: Response): Promise<void> => {
 // POST / — create promotion
 router.post('/', async (req: Request, res: Response): Promise<void> => {
   try {
-    const promotion = await PromotionService.create(req.body as {
-      title: string;
-      content_type: PromotionContentType;
-      text_content?: string;
-      media_file_id?: string;
-      caption?: string;
-    });
+    const promotion = await PromotionService.create(
+      req.body as {
+        title: string;
+        content_type: PromotionContentType;
+        text_content?: string;
+        media_file_id?: string;
+        caption?: string;
+      },
+    );
     res.status(201).json(promotion);
   } catch (err) {
     res.status(400).json({ error: 'VALIDATION_ERROR', message: (err as Error).message });
@@ -152,7 +163,10 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
 // GET /:id — get single promotion
 router.get('/:id', async (req: Request, res: Response): Promise<void> => {
   const promotion = await PromotionService.getById(req.params['id'] as string);
-  if (!promotion) { res.status(404).json({ error: 'NOT_FOUND' }); return; }
+  if (!promotion) {
+    res.status(404).json({ error: 'NOT_FOUND' });
+    return;
+  }
   res.json(promotion);
 });
 
@@ -169,7 +183,10 @@ router.patch('/:id', async (req: Request, res: Response): Promise<void> => {
 // PATCH /:id/status — toggle active/inactive
 router.patch('/:id/status', async (req: Request, res: Response): Promise<void> => {
   const { status } = req.body as { status: PromotionStatus };
-  if (!status) { res.status(400).json({ error: 'STATUS_REQUIRED' }); return; }
+  if (!status) {
+    res.status(400).json({ error: 'STATUS_REQUIRED' });
+    return;
+  }
   const promotion = await PromotionService.setStatus(req.params['id'] as string, status);
   res.json(promotion);
 });
@@ -203,17 +220,19 @@ router.post('/:id/send-now', async (req: Request, res: Response): Promise<void> 
       return;
     }
     const promotionId = req.params['id'] as string;
-    const hasBroadcast = targets.some(t => t.type === 'bot_broadcast');
+    const hasBroadcast = targets.some((t) => t.type === 'bot_broadcast');
 
     if (hasBroadcast) {
       // bot_broadcast can take minutes for large player bases — respond immediately
       // and run in background to avoid Render proxy timeouts.
       res.json({ status: 'queued', message: 'Broadcast started in background. Check delivery logs for results.' });
-      sendPromotionNow(promotionId, targets).then((result) => {
-        console.log(`[send-now] ${promotionId} done — sent: ${result.sent}, failed: ${result.failed}`);
-      }).catch((err) => {
-        console.error(`[send-now] ${promotionId} failed — ${(err as Error).message}`);
-      });
+      sendPromotionNow(promotionId, targets)
+        .then((result) => {
+          console.log(`[send-now] ${promotionId} done — sent: ${result.sent}, failed: ${result.failed}`);
+        })
+        .catch((err) => {
+          console.error(`[send-now] ${promotionId} failed — ${(err as Error).message}`);
+        });
     } else {
       // Channel sends are fast (1–few targets) — wait and return real results.
       const result = await sendPromotionNow(promotionId, targets);
@@ -249,7 +268,12 @@ router.get('/:id/schedules', async (req: Request, res: Response): Promise<void> 
 // POST /:id/schedules — create schedule
 router.post('/:id/schedules', async (req: Request, res: Response): Promise<void> => {
   try {
-    const body = req.body as { channel_ids: string[]; frequency: PromotionScheduleFrequency; send_at: string; interval_minutes?: number };
+    const body = req.body as {
+      channel_ids: string[];
+      frequency: PromotionScheduleFrequency;
+      send_at: string;
+      interval_minutes?: number;
+    };
     const schedule = await PromotionService.createSchedule(req.params['id'] as string, {
       channel_ids: body.channel_ids,
       frequency: body.frequency,

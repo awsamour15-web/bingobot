@@ -10,7 +10,7 @@ for (const [k, v] of Object.entries(d)) {
 
 // Check what's missing vs schema (tables added after backup)
 console.log('\n=== Tables NOT in backup (added after last Render backup) ===');
-const missing = ['wallets', 'roundEntries', 'roundWinners', 'calledNumbers', 'agentCommissions', 'agentCommissionWithdrawals', 'promotionSchedules', 'promotionLogs', 'promotionBonusDistributions', 'crashRounds', 'crashBets', 'slotSpins', 'kenoRounds', 'kenoBets', 'depositAttempts'];
+const missing = ['wallets', 'roundEntries', 'roundWinners', 'calledNumbers', 'agentCommissions', 'agentCommissionWithdrawals', 'promotionSchedules', 'promotionLogs', 'promotionBonusDistributions', 'depositAttempts'];
 for (const m of missing) {
   const has = d[m] !== undefined;
   console.log(`  ${m.padEnd(35)} ${has ? `✅ ${d[m].length} records` : '❌ not in backup'}`);

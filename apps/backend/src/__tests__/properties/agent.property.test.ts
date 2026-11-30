@@ -54,7 +54,7 @@ function simulateCreditCommission(
   agentId: string,
   playerId: string,
   depositId: string,
-  depositAmount: Decimal
+  depositAmount: Decimal,
 ): { newState: CommissionSystemState; commission: InMemoryAgentCommission } {
   const agent = state.agents.get(agentId);
   const player = state.players.get(playerId);
@@ -112,10 +112,7 @@ function simulateCreditCommission(
 /**
  * Calculates the expected commission balance for an agent by summing all their commission records.
  */
-function calculateExpectedBalance(
-  agentId: string,
-  commissions: Map<string, InMemoryAgentCommission>
-): Decimal {
+function calculateExpectedBalance(agentId: string, commissions: Map<string, InMemoryAgentCommission>): Decimal {
   let total = new Decimal(0);
   for (const commission of commissions.values()) {
     if (commission.agent_id === agentId) {
@@ -128,7 +125,7 @@ function calculateExpectedBalance(
 // ─── Arbitraries ────────────────────────────────────────────────────────────
 
 const decimalArb = (min: number = 0.01, max: number = 10000) =>
-  fc.float({ min: Math.fround(min), max: Math.fround(max), noNaN: true }).map(n => new Decimal(n.toFixed(2)));
+  fc.float({ min: Math.fround(min), max: Math.fround(max), noNaN: true }).map((n) => new Decimal(n.toFixed(2)));
 
 const agentArb = fc.record({
   id: fc.uuidV(4),
@@ -156,56 +153,45 @@ const multipleDepositsArb = fc.array(depositArb, { minLength: 1, maxLength: 20 }
 describe('Property 10.1: Commission Balance Invariant', () => {
   it('Agent.commission_balance === SUM(AgentCommission.commission_amount) across multiple deposits', () => {
     fc.assert(
-      fc.property(
-        agentArb,
-        playerArb,
-        multipleDepositsArb,
-        (agent, player, deposits) => {
-          // Initialize system state
-          const initialState: CommissionSystemState = {
-            agents: new Map([[agent.id, { ...agent, commission_balance: new Decimal(0) }]]),
-            commissions: new Map(),
-            players: new Map([[player.id, { ...player, agent_id: agent.id }]]),
-            deposits: new Map(),
-          };
+      fc.property(agentArb, playerArb, multipleDepositsArb, (agent, player, deposits) => {
+        // Initialize system state
+        const initialState: CommissionSystemState = {
+          agents: new Map([[agent.id, { ...agent, commission_balance: new Decimal(0) }]]),
+          commissions: new Map(),
+          players: new Map([[player.id, { ...player, agent_id: agent.id }]]),
+          deposits: new Map(),
+        };
 
-          // Add deposits to state
-          deposits.forEach(deposit => {
-            initialState.deposits.set(deposit.id, { ...deposit, player_id: player.id });
-          });
+        // Add deposits to state
+        deposits.forEach((deposit) => {
+          initialState.deposits.set(deposit.id, { ...deposit, player_id: player.id });
+        });
 
-          let currentState = initialState;
+        let currentState = initialState;
 
-          // Simulate commission for each deposit (if agent is active)
-          for (const deposit of deposits) {
-            if (agent.is_active) {
-              try {
-                const result = simulateCreditCommission(
-                  currentState,
-                  agent.id,
-                  player.id,
-                  deposit.id,
-                  deposit.amount
-                );
-                currentState = result.newState;
-              } catch (error) {
-                // Skip on expected errors (like duplicates in property testing)
-                if ((error as Error).message === 'Commission already exists for this deposit') {
-                  continue;
-                }
-                throw error;
+        // Simulate commission for each deposit (if agent is active)
+        for (const deposit of deposits) {
+          if (agent.is_active) {
+            try {
+              const result = simulateCreditCommission(currentState, agent.id, player.id, deposit.id, deposit.amount);
+              currentState = result.newState;
+            } catch (error) {
+              // Skip on expected errors (like duplicates in property testing)
+              if ((error as Error).message === 'Commission already exists for this deposit') {
+                continue;
               }
+              throw error;
             }
           }
-
-          // Verify the invariant: agent balance equals sum of their commissions
-          const finalAgent = currentState.agents.get(agent.id)!;
-          const expectedBalance = calculateExpectedBalance(agent.id, currentState.commissions);
-          
-          expect(finalAgent.commission_balance.toString()).toBe(expectedBalance.toString());
         }
-      ),
-      { numRuns: 100 }
+
+        // Verify the invariant: agent balance equals sum of their commissions
+        const finalAgent = currentState.agents.get(agent.id)!;
+        const expectedBalance = calculateExpectedBalance(agent.id, currentState.commissions);
+
+        expect(finalAgent.commission_balance.toString()).toBe(expectedBalance.toString());
+      }),
+      { numRuns: 100 },
     );
   });
 });
@@ -215,44 +201,33 @@ describe('Property 10.1: Commission Balance Invariant', () => {
 describe('Property 10.2: Idempotency Guard', () => {
   it('no duplicate AgentCommission record is created for the same deposit_id', () => {
     fc.assert(
-      fc.property(
-        agentArb,
-        playerArb,
-        depositArb,
-        (agent, player, deposit) => {
-          const activeAgent = { ...agent, is_active: true };
-          const initialState: CommissionSystemState = {
-            agents: new Map([[activeAgent.id, activeAgent]]),
-            commissions: new Map(),
-            players: new Map([[player.id, { ...player, agent_id: activeAgent.id }]]),
-            deposits: new Map([[deposit.id, { ...deposit, player_id: player.id }]]),
-          };
+      fc.property(agentArb, playerArb, depositArb, (agent, player, deposit) => {
+        const activeAgent = { ...agent, is_active: true };
+        const initialState: CommissionSystemState = {
+          agents: new Map([[activeAgent.id, activeAgent]]),
+          commissions: new Map(),
+          players: new Map([[player.id, { ...player, agent_id: activeAgent.id }]]),
+          deposits: new Map([[deposit.id, { ...deposit, player_id: player.id }]]),
+        };
 
-          // First commission should succeed
-          const firstResult = simulateCreditCommission(
-            initialState,
-            activeAgent.id,
-            player.id,
-            deposit.id,
-            deposit.amount
-          );
+        // First commission should succeed
+        const firstResult = simulateCreditCommission(
+          initialState,
+          activeAgent.id,
+          player.id,
+          deposit.id,
+          deposit.amount,
+        );
 
-          expect(firstResult.commission).toBeDefined();
-          expect(firstResult.newState.commissions.has(deposit.id)).toBe(true);
+        expect(firstResult.commission).toBeDefined();
+        expect(firstResult.newState.commissions.has(deposit.id)).toBe(true);
 
-          // Second attempt should throw due to duplicate deposit_id
-          expect(() => {
-            simulateCreditCommission(
-              firstResult.newState,
-              activeAgent.id,
-              player.id,
-              deposit.id,
-              deposit.amount
-            );
-          }).toThrow('Commission already exists for this deposit');
-        }
-      ),
-      { numRuns: 100 }
+        // Second attempt should throw due to duplicate deposit_id
+        expect(() => {
+          simulateCreditCommission(firstResult.newState, activeAgent.id, player.id, deposit.id, deposit.amount);
+        }).toThrow('Commission already exists for this deposit');
+      }),
+      { numRuns: 100 },
     );
   });
 });
@@ -262,57 +237,51 @@ describe('Property 10.2: Idempotency Guard', () => {
 describe('Property 10.3: Commission Rate Accuracy', () => {
   it('commission_amount === ROUND(deposit_amount * 0.10, 2) for all generated records', () => {
     fc.assert(
-      fc.property(
-        agentArb,
-        playerArb,
-        multipleDepositsArb,
-        (agent, player, deposits) => {
-          const activeAgent = { ...agent, is_active: true };
-          const initialState: CommissionSystemState = {
-            agents: new Map([[activeAgent.id, activeAgent]]),
-            commissions: new Map(),
-            players: new Map([[player.id, { ...player, agent_id: activeAgent.id }]]),
-            deposits: new Map(),
-          };
+      fc.property(agentArb, playerArb, multipleDepositsArb, (agent, player, deposits) => {
+        const activeAgent = { ...agent, is_active: true };
+        const initialState: CommissionSystemState = {
+          agents: new Map([[activeAgent.id, activeAgent]]),
+          commissions: new Map(),
+          players: new Map([[player.id, { ...player, agent_id: activeAgent.id }]]),
+          deposits: new Map(),
+        };
 
-          // Add deposits to state
-          deposits.forEach(deposit => {
-            initialState.deposits.set(deposit.id, { ...deposit, player_id: player.id });
-          });
+        // Add deposits to state
+        deposits.forEach((deposit) => {
+          initialState.deposits.set(deposit.id, { ...deposit, player_id: player.id });
+        });
 
-          let currentState = initialState;
+        let currentState = initialState;
 
-          // Process each deposit and verify commission calculation
-          for (const deposit of deposits) {
-            try {
-              const result = simulateCreditCommission(
-                currentState,
-                activeAgent.id,
-                player.id,
-                deposit.id,
-                deposit.amount
-              );
-              
-              currentState = result.newState;
-              const commission = result.commission;
+        // Process each deposit and verify commission calculation
+        for (const deposit of deposits) {
+          try {
+            const result = simulateCreditCommission(
+              currentState,
+              activeAgent.id,
+              player.id,
+              deposit.id,
+              deposit.amount,
+            );
 
-              // Verify 10% rate with 2 decimal places
-              const expectedCommission = deposit.amount.mul(new Decimal('0.10')).toDecimalPlaces(2);
-              expect(commission.commission_amount.toString()).toBe(expectedCommission.toString());
-              
-              // Verify deposit amount is preserved accurately
-              expect(commission.deposit_amount.toString()).toBe(deposit.amount.toString());
-              
-            } catch (error) {
-              if ((error as Error).message === 'Commission already exists for this deposit') {
-                continue; // Skip duplicates in property testing
-              }
-              throw error;
+            currentState = result.newState;
+            const commission = result.commission;
+
+            // Verify 10% rate with 2 decimal places
+            const expectedCommission = deposit.amount.mul(new Decimal('0.10')).toDecimalPlaces(2);
+            expect(commission.commission_amount.toString()).toBe(expectedCommission.toString());
+
+            // Verify deposit amount is preserved accurately
+            expect(commission.deposit_amount.toString()).toBe(deposit.amount.toString());
+          } catch (error) {
+            if ((error as Error).message === 'Commission already exists for this deposit') {
+              continue; // Skip duplicates in property testing
             }
+            throw error;
           }
         }
-      ),
-      { numRuns: 100 }
+      }),
+      { numRuns: 100 },
     );
   });
 });
@@ -322,48 +291,43 @@ describe('Property 10.3: Commission Rate Accuracy', () => {
 describe('Property 10.4: Suspended Agent Commission Guard', () => {
   it('deposits by players referred to a suspended agent produce zero new AgentCommission records', () => {
     fc.assert(
-      fc.property(
-        agentArb,
-        playerArb,
-        multipleDepositsArb,
-        (agent, player, deposits) => {
-          const suspendedAgent = { ...agent, is_active: false }; // Agent is suspended
-          const initialState: CommissionSystemState = {
-            agents: new Map([[suspendedAgent.id, suspendedAgent]]),
-            commissions: new Map(),
-            players: new Map([[player.id, { ...player, agent_id: suspendedAgent.id }]]),
-            deposits: new Map(),
-          };
+      fc.property(agentArb, playerArb, multipleDepositsArb, (agent, player, deposits) => {
+        const suspendedAgent = { ...agent, is_active: false }; // Agent is suspended
+        const initialState: CommissionSystemState = {
+          agents: new Map([[suspendedAgent.id, suspendedAgent]]),
+          commissions: new Map(),
+          players: new Map([[player.id, { ...player, agent_id: suspendedAgent.id }]]),
+          deposits: new Map(),
+        };
 
-          // Add deposits to state
-          deposits.forEach(deposit => {
-            initialState.deposits.set(deposit.id, { ...deposit, player_id: player.id });
-          });
+        // Add deposits to state
+        deposits.forEach((deposit) => {
+          initialState.deposits.set(deposit.id, { ...deposit, player_id: player.id });
+        });
 
-          let currentState = initialState;
-          const initialCommissionCount = currentState.commissions.size;
+        let currentState = initialState;
+        const initialCommissionCount = currentState.commissions.size;
 
-          // Attempt to process deposits for suspended agent
-          for (const deposit of deposits) {
-            const result = simulateCreditCommission(
-              currentState,
-              suspendedAgent.id,
-              player.id,
-              deposit.id,
-              deposit.amount
-            );
-            currentState = result.newState;
-          }
-
-          // Verify no new commissions were created
-          expect(currentState.commissions.size).toBe(initialCommissionCount);
-          
-          // Verify agent balance remained unchanged
-          const finalAgent = currentState.agents.get(suspendedAgent.id)!;
-          expect(finalAgent.commission_balance.toString()).toBe(suspendedAgent.commission_balance.toString());
+        // Attempt to process deposits for suspended agent
+        for (const deposit of deposits) {
+          const result = simulateCreditCommission(
+            currentState,
+            suspendedAgent.id,
+            player.id,
+            deposit.id,
+            deposit.amount,
+          );
+          currentState = result.newState;
         }
-      ),
-      { numRuns: 100 }
+
+        // Verify no new commissions were created
+        expect(currentState.commissions.size).toBe(initialCommissionCount);
+
+        // Verify agent balance remained unchanged
+        const finalAgent = currentState.agents.get(suspendedAgent.id)!;
+        expect(finalAgent.commission_balance.toString()).toBe(suspendedAgent.commission_balance.toString());
+      }),
+      { numRuns: 100 },
     );
   });
 
@@ -376,21 +340,27 @@ describe('Property 10.4: Suspended Agent Commission Guard', () => {
         ([activePlayer, suspendedPlayer], deposit, initialBalance) => {
           const activeAgentId = 'active-agent';
           const suspendedAgentId = 'suspended-agent';
-          
+
           const state: CommissionSystemState = {
             agents: new Map([
-              [activeAgentId, { 
-                id: activeAgentId, 
-                telegram_username: 'active', 
-                is_active: true, 
-                commission_balance: new Decimal(initialBalance) 
-              }],
-              [suspendedAgentId, { 
-                id: suspendedAgentId, 
-                telegram_username: 'suspended', 
-                is_active: false, 
-                commission_balance: new Decimal(initialBalance) 
-              }],
+              [
+                activeAgentId,
+                {
+                  id: activeAgentId,
+                  telegram_username: 'active',
+                  is_active: true,
+                  commission_balance: new Decimal(initialBalance),
+                },
+              ],
+              [
+                suspendedAgentId,
+                {
+                  id: suspendedAgentId,
+                  telegram_username: 'suspended',
+                  is_active: false,
+                  commission_balance: new Decimal(initialBalance),
+                },
+              ],
             ]),
             commissions: new Map(),
             players: new Map([
@@ -409,7 +379,7 @@ describe('Property 10.4: Suspended Agent Commission Guard', () => {
             activeAgentId,
             activePlayer.id,
             `${deposit.id}-active`,
-            deposit.amount
+            deposit.amount,
           );
 
           // Process deposit for suspended agent
@@ -418,7 +388,7 @@ describe('Property 10.4: Suspended Agent Commission Guard', () => {
             suspendedAgentId,
             suspendedPlayer.id,
             `${deposit.id}-suspended`,
-            deposit.amount
+            deposit.amount,
           );
 
           // Active agent should have received commission
@@ -435,9 +405,9 @@ describe('Property 10.4: Suspended Agent Commission Guard', () => {
           expect(suspendedResult.newState.commissions.size).toBe(1);
           expect(suspendedResult.newState.commissions.has(`${deposit.id}-active`)).toBe(true);
           expect(suspendedResult.newState.commissions.has(`${deposit.id}-suspended`)).toBe(false);
-        }
+        },
       ),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 });
@@ -447,37 +417,26 @@ describe('Property 10.4: Suspended Agent Commission Guard', () => {
 describe('Agent Commission System Comprehensive Properties', () => {
   it('commission system maintains atomicity - all operations succeed or all fail', () => {
     fc.assert(
-      fc.property(
-        agentArb,
-        playerArb,
-        depositArb,
-        (agent, player, deposit) => {
-          const activeAgent = { ...agent, is_active: true };
-          const initialState: CommissionSystemState = {
-            agents: new Map([[activeAgent.id, activeAgent]]),
-            commissions: new Map(),
-            players: new Map([[player.id, { ...player, agent_id: activeAgent.id }]]),
-            deposits: new Map([[deposit.id, { ...deposit, player_id: player.id }]]),
-          };
+      fc.property(agentArb, playerArb, depositArb, (agent, player, deposit) => {
+        const activeAgent = { ...agent, is_active: true };
+        const initialState: CommissionSystemState = {
+          agents: new Map([[activeAgent.id, activeAgent]]),
+          commissions: new Map(),
+          players: new Map([[player.id, { ...player, agent_id: activeAgent.id }]]),
+          deposits: new Map([[deposit.id, { ...deposit, player_id: player.id }]]),
+        };
 
-          const result = simulateCreditCommission(
-            initialState,
-            activeAgent.id,
-            player.id,
-            deposit.id,
-            deposit.amount
-          );
+        const result = simulateCreditCommission(initialState, activeAgent.id, player.id, deposit.id, deposit.amount);
 
-          // If commission was created, both agent balance and commission record must exist
-          if (result.commission) {
-            expect(result.newState.commissions.has(deposit.id)).toBe(true);
-            const updatedAgent = result.newState.agents.get(activeAgent.id)!;
-            const expectedBalance = activeAgent.commission_balance.add(result.commission.commission_amount);
-            expect(updatedAgent.commission_balance.toString()).toBe(expectedBalance.toString());
-          }
+        // If commission was created, both agent balance and commission record must exist
+        if (result.commission) {
+          expect(result.newState.commissions.has(deposit.id)).toBe(true);
+          const updatedAgent = result.newState.agents.get(activeAgent.id)!;
+          const expectedBalance = activeAgent.commission_balance.add(result.commission.commission_amount);
+          expect(updatedAgent.commission_balance.toString()).toBe(expectedBalance.toString());
         }
-      ),
-      { numRuns: 100 }
+      }),
+      { numRuns: 100 },
     );
   });
 
@@ -490,7 +449,7 @@ describe('Agent Commission System Comprehensive Properties', () => {
         (agent, player, depositAmount) => {
           const activeAgent = { ...agent, is_active: true };
           const deposit = { id: 'test-deposit', amount: depositAmount, claimed: true, player_id: player.id };
-          
+
           const state: CommissionSystemState = {
             agents: new Map([[activeAgent.id, activeAgent]]),
             commissions: new Map(),
@@ -498,28 +457,22 @@ describe('Agent Commission System Comprehensive Properties', () => {
             deposits: new Map([[deposit.id, deposit]]),
           };
 
-          const result = simulateCreditCommission(
-            state,
-            activeAgent.id,
-            player.id,
-            deposit.id,
-            depositAmount
-          );
+          const result = simulateCreditCommission(state, activeAgent.id, player.id, deposit.id, depositAmount);
 
           const commission = result.commission;
-          
+
           // Commission amount should be non-negative
           expect(commission.commission_amount.greaterThanOrEqualTo(0)).toBe(true);
-          
+
           // Commission should be exactly 10% (within precision limits)
           const expectedRate = depositAmount.mul(new Decimal('0.10')).toDecimalPlaces(2);
           expect(commission.commission_amount.toString()).toBe(expectedRate.toString());
-          
+
           // Commission should never exceed the deposit amount
           expect(commission.commission_amount.lessThanOrEqualTo(depositAmount)).toBe(true);
-        }
+        },
       ),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 });

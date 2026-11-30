@@ -9,7 +9,11 @@ vi.mock('../../lib/prisma.js', () => ({
   default: {
     config: {
       findUnique: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
       upsert: vi.fn().mockResolvedValue({}),
+    },
+    depositAccount: {
+      findMany: vi.fn().mockResolvedValue([]),
     },
     gameRound: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -53,12 +57,12 @@ import {
 // ─── Task 1.2: Unit tests for buildMainMenu ───────────────────────────────────
 
 describe('buildMainMenu()', () => {
-  it('returns a keyboard with exactly 9 buttons', () => {
+  it('returns a keyboard with exactly 10 buttons', () => {
     const kb = buildMainMenu();
     // grammY Keyboard stores rows in kb.keyboard (array of rows, each row is array of buttons)
     const rows = kb.keyboard;
     const totalButtons = rows.reduce((sum, row) => sum + row.length, 0);
-    expect(totalButtons).toBe(9);
+    expect(totalButtons).toBe(10);
   });
 
   it('has exactly 5 rows', () => {
@@ -66,14 +70,10 @@ describe('buildMainMenu()', () => {
     expect(kb.keyboard.length).toBe(5);
   });
 
-  it('has 2 buttons per row for the first 4 rows and 1 button for the last row', () => {
+  it('has 2 buttons per row', () => {
     const kb = buildMainMenu();
     for (let i = 0; i < kb.keyboard.length; i++) {
-      if (i < 4) {
-        expect(kb.keyboard[i]!.length).toBe(2);
-      } else {
-        expect(kb.keyboard[i]!.length).toBe(1);
-      }
+      expect(kb.keyboard[i]!.length).toBe(2);
     }
   });
 
@@ -97,21 +97,14 @@ describe('buildMainMenu()', () => {
       ['Check Balance 💰', 'Deposit 💰'],
       ['Contact Support 📞', 'Instruction 📖'],
       ['Withdraw 🤑', 'Invite 🔗'],
-      ['Be Partner 🤝'],
+      ['Leaderboard 🏆', 'Be Partner 🤝'],
     ];
 
     for (let i = 0; i < expectedRows.length; i++) {
-      if (i < 4) {
-        // First 4 rows have 2 buttons each
-        const leftBtn = rows[i]![0] as { text: string };
-        const rightBtn = rows[i]![1] as { text: string };
-        expect(leftBtn.text).toBe(expectedRows[i]![0]);
-        expect(rightBtn.text).toBe(expectedRows[i]![1]);
-      } else {
-        // Last row has 1 button
-        const singleBtn = rows[i]![0] as { text: string };
-        expect(singleBtn.text).toBe(expectedRows[i]![0]);
-      }
+      const leftBtn = rows[i]![0] as { text: string };
+      const rightBtn = rows[i]![1] as { text: string };
+      expect(leftBtn.text).toBe(expectedRows[i]![0]);
+      expect(rightBtn.text).toBe(expectedRows[i]![1]);
     }
   });
 });
@@ -119,16 +112,16 @@ describe('buildMainMenu()', () => {
 // ─── Tests for buildAgentMenu ─────────────────────────────────────────────────
 
 describe('buildAgentMenu()', () => {
-  it('returns a keyboard with exactly 10 buttons', () => {
+  it('returns a keyboard with exactly 12 buttons', () => {
     const kb = buildAgentMenu();
     const rows = kb.keyboard;
     const totalButtons = rows.reduce((sum, row) => sum + row.length, 0);
-    expect(totalButtons).toBe(10);
+    expect(totalButtons).toBe(12);
   });
 
-  it('has exactly 5 rows', () => {
+  it('has exactly 6 rows', () => {
     const kb = buildAgentMenu();
-    expect(kb.keyboard.length).toBe(5);
+    expect(kb.keyboard.length).toBe(6);
   });
 
   it('has exactly 2 buttons per row', () => {
@@ -155,6 +148,7 @@ describe('buildAgentMenu()', () => {
     const expectedRows = [
       ['Play 🎮', 'Register 📝'],
       ['Check Balance 💰', 'Deposit 💰'],
+      ['Withdraw 🤑', 'Invite 🔗'],
       ['Agent Dashboard 📊', 'My Players 👥'],
       ['Agent Invite 🔗', 'Commission Balance 💵'],
       ['Contact Support 📞', 'Instruction 📖'],
@@ -171,7 +165,7 @@ describe('buildAgentMenu()', () => {
   it('includes agent-specific buttons not found in regular menu', () => {
     const kb = buildAgentMenu();
     const buttonTexts = kb.keyboard.flat().map((btn) => (btn as { text: string }).text);
-    
+
     expect(buttonTexts).toContain('Agent Dashboard 📊');
     expect(buttonTexts).toContain('My Players 👥');
     expect(buttonTexts).toContain('Agent Invite 🔗');
@@ -195,6 +189,10 @@ describe('Property 7: isGuardedButton()', () => {
     expect(isGuardedButton('Be Partner 🤝')).toBe(false);
   });
 
+  it('returns false for "Leaderboard 🏆"', () => {
+    expect(isGuardedButton('Leaderboard 🏆')).toBe(false);
+  });
+
   it('returns true for all other 6 menu button texts (example check)', () => {
     const guardedButtons = [
       'Check Balance 💰',
@@ -210,22 +208,19 @@ describe('Property 7: isGuardedButton()', () => {
   });
 
   // Property 7: fast-check property test
-  it('for any menu button text not in the exempt set, isGuardedButton returns true; for the 3 exempt buttons it returns false', () => {
+  it('for any menu button text not in the exempt set, isGuardedButton returns true; for the 4 exempt buttons it returns false', () => {
     // All menu button labels (flat)
     const allLabels = MENU_BUTTONS.flat() as string[];
-    const unguarded = new Set(['Register 📝', 'Play 🎮', 'Be Partner 🤝']);
+    const unguarded = new Set(['Register 📝', 'Play 🎮', 'Be Partner 🤝', 'Leaderboard 🏆']);
 
     fc.assert(
-      fc.property(
-        fc.constantFrom(...allLabels),
-        (label) => {
-          if (unguarded.has(label)) {
-            expect(isGuardedButton(label)).toBe(false);
-          } else {
-            expect(isGuardedButton(label)).toBe(true);
-          }
-        },
-      ),
+      fc.property(fc.constantFrom(...allLabels), (label) => {
+        if (unguarded.has(label)) {
+          expect(isGuardedButton(label)).toBe(false);
+        } else {
+          expect(isGuardedButton(label)).toBe(true);
+        }
+      }),
       { numRuns: 100 },
     );
   });
@@ -252,9 +247,7 @@ describe('buildPlayReplyMarkup()', () => {
     // grammY InlineKeyboard stores rows in .inline_keyboard (array of rows, each row is array of buttons)
     const buttons = markup.inline_keyboard.flat();
     expect(buttons.length).toBeGreaterThan(0);
-    const webAppButton = buttons.find(
-      (btn) => 'web_app' in btn && btn.web_app?.url === testUrl,
-    );
+    const webAppButton = buttons.find((btn) => 'web_app' in btn && btn.web_app?.url === testUrl);
     expect(webAppButton).toBeDefined();
   });
 
@@ -287,14 +280,8 @@ describe('Property 5: formatBalanceReply()', () => {
   it('for any pair of number/string balance values, reply must contain both values as strings', () => {
     fc.assert(
       fc.property(
-        fc.oneof(
-          fc.integer({ min: 0, max: 1_000_000 }),
-          fc.float({ min: 0, max: 1_000_000, noNaN: true }),
-        ),
-        fc.oneof(
-          fc.integer({ min: 0, max: 1_000_000 }),
-          fc.float({ min: 0, max: 1_000_000, noNaN: true }),
-        ),
+        fc.oneof(fc.integer({ min: 0, max: 1_000_000 }), fc.float({ min: 0, max: 1_000_000, noNaN: true })),
+        fc.oneof(fc.integer({ min: 0, max: 1_000_000 }), fc.float({ min: 0, max: 1_000_000, noNaN: true })),
         (main, play) => {
           const reply = formatBalanceReply(main, play);
           expect(reply).toContain(String(main));
@@ -318,13 +305,10 @@ describe('Property 6: formatSupportReply()', () => {
 
   it('for any non-empty string, formatSupportReply must contain that value', () => {
     fc.assert(
-      fc.property(
-        fc.string({ minLength: 1 }),
-        (contactValue) => {
-          const reply = formatSupportReply(contactValue);
-          expect(reply).toContain(contactValue);
-        },
-      ),
+      fc.property(fc.string({ minLength: 1 }), (contactValue) => {
+        const reply = formatSupportReply(contactValue);
+        expect(reply).toContain(contactValue);
+      }),
       { numRuns: 100 },
     );
   });
@@ -357,14 +341,15 @@ describe('buildDepositText()', () => {
 
   it('contains the Telebirr step instruction', async () => {
     const text = await buildDepositText();
-    // Amharic word for "Phone" appears in the deposit instructions
-    expect(text).toContain('Phone');
+    // Deposit instruction mentions Telebirr
+    expect(text).toContain('Telebirr');
   });
 
   it('contains the receipt paste instruction', async () => {
     const text = await buildDepositText();
-    // Step 2 asks the player to paste the receipt — "copy" appears in the Amharic text
-    expect(text).toContain('copy');
+    // Step 2 asks the player to paste the receipt — "(Copy)" + "(Paste)" appear in the Amharic text
+    expect(text).toContain('Copy');
+    expect(text).toContain('Paste');
   });
 });
 
@@ -542,12 +527,7 @@ describe('Property 4: simulateReferrerAttribution() — referrer attribution', (
         fc.string({ minLength: 1, maxLength: 50 }), // referrer UUID
         (newTelegramId, username, referrerTelegramId, referrerId) => {
           const existingReferrer = { id: referrerId, telegram_id: referrerTelegramId };
-          const result = simulateReferrerAttribution(
-            newTelegramId,
-            username,
-            referrerTelegramId,
-            existingReferrer,
-          );
+          const result = simulateReferrerAttribution(newTelegramId, username, referrerTelegramId, existingReferrer);
           expect(result.referrerId).toBe(referrerId);
         },
       ),
@@ -582,12 +562,7 @@ describe('Property 4: simulateReferrerAttribution() — referrer attribution', (
           // Ensure they are different
           fc.pre(referrerTelegramId !== differentId);
           const existingReferrer = { id: referrerId, telegram_id: differentId };
-          const result = simulateReferrerAttribution(
-            newTelegramId,
-            username,
-            referrerTelegramId,
-            existingReferrer,
-          );
+          const result = simulateReferrerAttribution(newTelegramId, username, referrerTelegramId, existingReferrer);
           expect(result.referrerId).toBeNull();
         },
       ),

@@ -235,83 +235,106 @@ const twoPendingSameStakeArb: fc.Arbitrary<RoundRow[]> = fc
 // Failure confirms the bug exists.
 
 describe('Property 1: Bug Condition — API Returns Multiple Rounds Per Stake', () => {
-  it(
-    'FIXED: active + pending for same stake → fixed route returns exactly 1 round',
-    () => {
-      fc.assert(
-        fc.property(activePlusPendingSameStakeArb, (rounds) => {
-          const stake = rounds[0]!.stake;
+  it('FIXED: active + pending for same stake → fixed route returns exactly 1 round', () => {
+    fc.assert(
+      fc.property(activePlusPendingSameStakeArb, (rounds) => {
+        const stake = rounds[0]!.stake;
 
-          // Run through FIXED logic
-          const response = fixedRouteHandler(rounds);
+        // Run through FIXED logic
+        const response = fixedRouteHandler(rounds);
 
-          // ── EXPECTED (fixed) behavior assertion ──
-          // The response should contain at most 1 round per stake.
-          const roundsForStake = response.filter((r) => r.stake === stake);
-          expect(roundsForStake.length).toBe(1);
+        // ── EXPECTED (fixed) behavior assertion ──
+        // The response should contain at most 1 round per stake.
+        const roundsForStake = response.filter((r) => r.stake === stake);
+        expect(roundsForStake.length).toBe(1);
 
-          // Additionally: the returned round should be the active one
-          if (roundsForStake.length === 1) {
-            expect(roundsForStake[0]!.status).toBe('active');
-          }
-        }),
-        { numRuns: 100 },
-      );
-    },
-  );
-
-  it(
-    'FIXED: two pending rounds for same stake → fixed route returns exactly 1 round',
-    () => {
-      fc.assert(
-        fc.property(twoPendingSameStakeArb, (rounds) => {
-          const stake = rounds[0]!.stake;
-
-          // Run through FIXED logic
-          const response = fixedRouteHandler(rounds);
-
-          // ── EXPECTED (fixed) behavior assertion ──
-          // Only 1 round per stake should be returned.
-          const roundsForStake = response.filter((r) => r.stake === stake);
-          expect(roundsForStake.length).toBe(1);
-        }),
-        { numRuns: 100 },
-      );
-    },
-  );
-
-  it(
-    'FIXED: when active + pending exist for same stake, fixed route returns the active round',
-    () => {
-      fc.assert(
-        fc.property(activePlusPendingSameStakeArb, (rounds) => {
-          const stake = rounds[0]!.stake;
-          const activeRound = rounds.find((r) => r.status === 'active')!;
-
-          // Run through FIXED logic
-          const response = fixedRouteHandler(rounds);
-          const roundsForStake = response.filter((r) => r.stake === stake);
-
-          // ── EXPECTED (fixed) behavior assertion ──
-          // The single returned round must be the active one.
-          expect(roundsForStake.length).toBe(1);
-          expect(roundsForStake[0]!.id).toBe(activeRound.id);
+        // Additionally: the returned round should be the active one
+        if (roundsForStake.length === 1) {
           expect(roundsForStake[0]!.status).toBe('active');
-        }),
-        { numRuns: 100 },
-      );
-    },
-  );
+        }
+      }),
+      { numRuns: 100 },
+    );
+  });
+
+  it('FIXED: two pending rounds for same stake → fixed route returns exactly 1 round', () => {
+    fc.assert(
+      fc.property(twoPendingSameStakeArb, (rounds) => {
+        const stake = rounds[0]!.stake;
+
+        // Run through FIXED logic
+        const response = fixedRouteHandler(rounds);
+
+        // ── EXPECTED (fixed) behavior assertion ──
+        // Only 1 round per stake should be returned.
+        const roundsForStake = response.filter((r) => r.stake === stake);
+        expect(roundsForStake.length).toBe(1);
+      }),
+      { numRuns: 100 },
+    );
+  });
+
+  it('FIXED: when active + pending exist for same stake, fixed route returns the active round', () => {
+    fc.assert(
+      fc.property(activePlusPendingSameStakeArb, (rounds) => {
+        const stake = rounds[0]!.stake;
+        const activeRound = rounds.find((r) => r.status === 'active')!;
+
+        // Run through FIXED logic
+        const response = fixedRouteHandler(rounds);
+        const roundsForStake = response.filter((r) => r.stake === stake);
+
+        // ── EXPECTED (fixed) behavior assertion ──
+        // The single returned round must be the active one.
+        expect(roundsForStake.length).toBe(1);
+        expect(roundsForStake[0]!.id).toBe(activeRound.id);
+        expect(roundsForStake[0]!.status).toBe('active');
+      }),
+      { numRuns: 100 },
+    );
+  });
 
   it('SANITY: isBugCondition correctly identifies duplicate-stake responses', () => {
     // Concrete verification that isBugCondition works as expected
     const noBug: RoundListItem[] = [
-      { id: 'A', stake: 10, status: 'active',  player_count: 5, max_players: 50, derash: 100, start_time: makeTimestamp(0) },
-      { id: 'B', stake: 20, status: 'pending', player_count: 0, max_players: 50, derash: 200, start_time: makeTimestamp(0) },
+      {
+        id: 'A',
+        stake: 10,
+        status: 'active',
+        player_count: 5,
+        max_players: 50,
+        derash: 100,
+        start_time: makeTimestamp(0),
+      },
+      {
+        id: 'B',
+        stake: 20,
+        status: 'pending',
+        player_count: 0,
+        max_players: 50,
+        derash: 200,
+        start_time: makeTimestamp(0),
+      },
     ];
     const withBug: RoundListItem[] = [
-      { id: 'A', stake: 10, status: 'active',  player_count: 5, max_players: 50, derash: 100, start_time: makeTimestamp(0) },
-      { id: 'B', stake: 10, status: 'pending', player_count: 0, max_players: 50, derash: 100, start_time: makeTimestamp(60_000) },
+      {
+        id: 'A',
+        stake: 10,
+        status: 'active',
+        player_count: 5,
+        max_players: 50,
+        derash: 100,
+        start_time: makeTimestamp(0),
+      },
+      {
+        id: 'B',
+        stake: 10,
+        status: 'pending',
+        player_count: 0,
+        max_players: 50,
+        derash: 100,
+        start_time: makeTimestamp(60_000),
+      },
     ];
 
     expect(isBugCondition(noBug)).toBe(false);
@@ -376,11 +399,7 @@ describe('Property 2: Preservation — Non-Duplicate Round Responses Are Unchang
   /**
    * Generates a single RoundRow for a given stake and status.
    */
-  function singleRoundArb(
-    stake: number,
-    status: RoundStatus,
-    offsetMs: number = 0,
-  ): fc.Arbitrary<RoundRow> {
+  function singleRoundArb(stake: number, status: RoundStatus, offsetMs: number = 0): fc.Arbitrary<RoundRow> {
     return fc
       .record({
         id: fc.uuidV(4),
@@ -478,101 +497,87 @@ describe('Property 2: Preservation — Non-Duplicate Round Responses Are Unchang
 
   // ─── Property Test: Core Preservation ──────────────────────────────────────
 
-  it(
-    'for all single-round-per-stake DB states, unfixed and fixed routes return identical results',
-    () => {
-      fc.assert(
-        fc.property(singleRoundPerStakeArb, (rounds) => {
-          const unfixedResult = unfixedRouteHandler(rounds);
-          const fixedResult = fixedRouteHandler(rounds);
+  it('for all single-round-per-stake DB states, unfixed and fixed routes return identical results', () => {
+    fc.assert(
+      fc.property(singleRoundPerStakeArb, (rounds) => {
+        const unfixedResult = unfixedRouteHandler(rounds);
+        const fixedResult = fixedRouteHandler(rounds);
 
-          // Precondition: this should NOT be a bug condition (no duplicates per stake)
-          expect(isBugCondition(unfixedResult)).toBe(false);
+        // Precondition: this should NOT be a bug condition (no duplicates per stake)
+        expect(isBugCondition(unfixedResult)).toBe(false);
 
-          // Core preservation assertion: results must be deeply equal
-          // (same IDs, stakes, statuses, player_counts, start_times)
-          expect(fixedResult).toEqual(unfixedResult);
-        }),
-        { numRuns: 200 },
-      );
-    },
-  );
+        // Core preservation assertion: results must be deeply equal
+        // (same IDs, stakes, statuses, player_counts, start_times)
+        expect(fixedResult).toEqual(unfixedResult);
+      }),
+      { numRuns: 200 },
+    );
+  });
 
   // ─── Concrete Observation Tests ─────────────────────────────────────────────
 
   it('OBSERVATION: single pending round per stake — route returns that round unchanged', () => {
     fc.assert(
-      fc.property(
-        singleRoundArb(10, 'pending', 0),
-        singleRoundArb(20, 'pending', 60_000),
-        (round10, round20) => {
-          const rounds: RoundRow[] = [round10, round20];
+      fc.property(singleRoundArb(10, 'pending', 0), singleRoundArb(20, 'pending', 60_000), (round10, round20) => {
+        const rounds: RoundRow[] = [round10, round20];
 
-          const unfixedResult = unfixedRouteHandler(rounds);
-          const fixedResult = fixedRouteHandler(rounds);
+        const unfixedResult = unfixedRouteHandler(rounds);
+        const fixedResult = fixedRouteHandler(rounds);
 
-          // No bug condition
-          expect(isBugCondition(unfixedResult)).toBe(false);
-          // Preservation: results are identical
-          expect(fixedResult).toEqual(unfixedResult);
-          // Stake presence is correct
-          expect(unfixedResult.some((r) => r.stake === 10 && r.status === 'pending')).toBe(true);
-          expect(unfixedResult.some((r) => r.stake === 20 && r.status === 'pending')).toBe(true);
-        },
-      ),
+        // No bug condition
+        expect(isBugCondition(unfixedResult)).toBe(false);
+        // Preservation: results are identical
+        expect(fixedResult).toEqual(unfixedResult);
+        // Stake presence is correct
+        expect(unfixedResult.some((r) => r.stake === 10 && r.status === 'pending')).toBe(true);
+        expect(unfixedResult.some((r) => r.stake === 20 && r.status === 'pending')).toBe(true);
+      }),
       { numRuns: 100 },
     );
   });
 
   it('OBSERVATION: single active round per stake — route returns that round unchanged', () => {
     fc.assert(
-      fc.property(
-        singleRoundArb(10, 'active', 0),
-        singleRoundArb(20, 'active', 60_000),
-        (round10, round20) => {
-          const rounds: RoundRow[] = [round10, round20];
+      fc.property(singleRoundArb(10, 'active', 0), singleRoundArb(20, 'active', 60_000), (round10, round20) => {
+        const rounds: RoundRow[] = [round10, round20];
 
-          const unfixedResult = unfixedRouteHandler(rounds);
-          const fixedResult = fixedRouteHandler(rounds);
+        const unfixedResult = unfixedRouteHandler(rounds);
+        const fixedResult = fixedRouteHandler(rounds);
 
-          // No bug condition
-          expect(isBugCondition(unfixedResult)).toBe(false);
-          // Preservation: results are identical
-          expect(fixedResult).toEqual(unfixedResult);
-          // Stake presence is correct
-          expect(unfixedResult.some((r) => r.stake === 10 && r.status === 'active')).toBe(true);
-          expect(unfixedResult.some((r) => r.stake === 20 && r.status === 'active')).toBe(true);
-        },
-      ),
+        // No bug condition
+        expect(isBugCondition(unfixedResult)).toBe(false);
+        // Preservation: results are identical
+        expect(fixedResult).toEqual(unfixedResult);
+        // Stake presence is correct
+        expect(unfixedResult.some((r) => r.stake === 10 && r.status === 'active')).toBe(true);
+        expect(unfixedResult.some((r) => r.stake === 20 && r.status === 'active')).toBe(true);
+      }),
       { numRuns: 100 },
     );
   });
 
-  it(
-    'OBSERVATION: mixed stakes (pending stake-10, active stake-20) — route returns both unchanged',
-    () => {
-      fc.assert(
-        fc.property(singleRoundArb(10, 'pending', 0), singleRoundArb(20, 'active', 60_000), (round10, round20) => {
-          const rounds: RoundRow[] = [round10, round20];
+  it('OBSERVATION: mixed stakes (pending stake-10, active stake-20) — route returns both unchanged', () => {
+    fc.assert(
+      fc.property(singleRoundArb(10, 'pending', 0), singleRoundArb(20, 'active', 60_000), (round10, round20) => {
+        const rounds: RoundRow[] = [round10, round20];
 
-          const unfixedResult = unfixedRouteHandler(rounds);
-          const fixedResult = fixedRouteHandler(rounds);
+        const unfixedResult = unfixedRouteHandler(rounds);
+        const fixedResult = fixedRouteHandler(rounds);
 
-          // No bug condition
-          expect(isBugCondition(unfixedResult)).toBe(false);
-          // Preservation: results are identical
-          expect(fixedResult).toEqual(unfixedResult);
-          // Both rounds are present
-          expect(unfixedResult).toHaveLength(2);
-          expect(unfixedResult.some((r) => r.stake === 10 && r.status === 'pending')).toBe(true);
-          expect(unfixedResult.some((r) => r.stake === 20 && r.status === 'active')).toBe(true);
-          // Stake-50 is absent
-          expect(unfixedResult.some((r) => r.stake === 50)).toBe(false);
-        }),
-        { numRuns: 100 },
-      );
-    },
-  );
+        // No bug condition
+        expect(isBugCondition(unfixedResult)).toBe(false);
+        // Preservation: results are identical
+        expect(fixedResult).toEqual(unfixedResult);
+        // Both rounds are present
+        expect(unfixedResult).toHaveLength(2);
+        expect(unfixedResult.some((r) => r.stake === 10 && r.status === 'pending')).toBe(true);
+        expect(unfixedResult.some((r) => r.stake === 20 && r.status === 'active')).toBe(true);
+        // Stake-50 is absent
+        expect(unfixedResult.some((r) => r.stake === 50)).toBe(false);
+      }),
+      { numRuns: 100 },
+    );
+  });
 
   it('OBSERVATION: empty DB — route returns []', () => {
     const rounds: RoundRow[] = [];
@@ -585,30 +590,27 @@ describe('Property 2: Preservation — Non-Duplicate Round Responses Are Unchang
     expect(isBugCondition(unfixedResult)).toBe(false);
   });
 
-  it(
-    'OBSERVATION: one round per stake across all three stake levels with varied statuses',
-    () => {
-      fc.assert(
-        fc.property(
-          singleRoundArb(10, 'pending', 0),
-          singleRoundArb(20, 'active', 60_000),
-          singleRoundArb(50, 'pending', 120_000),
-          (round10, round20, round50) => {
-            const rounds: RoundRow[] = [round10, round20, round50];
+  it('OBSERVATION: one round per stake across all three stake levels with varied statuses', () => {
+    fc.assert(
+      fc.property(
+        singleRoundArb(10, 'pending', 0),
+        singleRoundArb(20, 'active', 60_000),
+        singleRoundArb(50, 'pending', 120_000),
+        (round10, round20, round50) => {
+          const rounds: RoundRow[] = [round10, round20, round50];
 
-            const unfixedResult = unfixedRouteHandler(rounds);
-            const fixedResult = fixedRouteHandler(rounds);
+          const unfixedResult = unfixedRouteHandler(rounds);
+          const fixedResult = fixedRouteHandler(rounds);
 
-            // No bug condition
-            expect(isBugCondition(unfixedResult)).toBe(false);
-            // Preservation: results are identical
-            expect(fixedResult).toEqual(unfixedResult);
-            // All three stakes present
-            expect(unfixedResult).toHaveLength(3);
-          },
-        ),
-        { numRuns: 100 },
-      );
-    },
-  );
+          // No bug condition
+          expect(isBugCondition(unfixedResult)).toBe(false);
+          // Preservation: results are identical
+          expect(fixedResult).toEqual(unfixedResult);
+          // All three stakes present
+          expect(unfixedResult).toHaveLength(3);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
 });

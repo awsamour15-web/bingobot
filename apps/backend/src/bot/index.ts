@@ -192,7 +192,9 @@ export const REGISTER_PROMPT_TEXT =
  * then asks the player to paste the receipt.
  * Requirements: 2.1, 2.2, 2.3
  */
-export async function buildDepositInstructionText(amount: number): Promise<{ text: string; telebirrNumber: string; receiverName: string | null }> {
+export async function buildDepositInstructionText(
+  amount: number,
+): Promise<{ text: string; telebirrNumber: string; receiverName: string | null }> {
   // Pick a random active deposit account; fall back to legacy config key if none exist
   const accounts = await prisma.depositAccount.findMany({ where: { is_active: true } });
 
@@ -320,9 +322,7 @@ type DepositState =
 
 const depositSessions = new Map<bigint, DepositState & { lastActivity: number }>();
 
-type WithdrawState =
-  | { step: 'awaiting_amount' }
-  | { step: 'awaiting_phone'; amount: number };
+type WithdrawState = { step: 'awaiting_amount' } | { step: 'awaiting_phone'; amount: number };
 
 const withdrawSessions = new Map<bigint, WithdrawState & { lastActivity: number }>();
 
@@ -345,7 +345,9 @@ setInterval(() => {
  *   Standalone uppercase alphanumeric codes (8-12 chars) as fallback.
  * Returns null if the pattern is not found.
  */
-export function parseTelebirrReceipt(text: string): { txNumber: string; receiverPhone: string | null; receiverName: string | null; amount: number | null } | null {
+export function parseTelebirrReceipt(
+  text: string,
+): { txNumber: string; receiverPhone: string | null; receiverName: string | null; amount: number | null } | null {
   // Normalize: collapse whitespace, unify curly/smart quotes
   const normalized = text.replace(/\s+/g, ' ').replace(/[""'']/g, '"');
 
@@ -463,7 +465,9 @@ export function parseTelebirrReceipt(text: string): { txNumber: string; receiver
 // ─── CBE receipt parser ───────────────────────────────────────────────────────
 // Handles SMS/notification text from Commercial Bank of Ethiopia (CBE).
 // Sample: "Transaction of ETB 500.00 from Acc No XXXXXXXX3241 to Acc XXXXXXXX7890 (Abebe Kebede) on 01/05/2026 Ref No: FT26123456789"
-export function parseCbeReceipt(text: string): { txNumber: string; receiverPhone: string | null; receiverName: string | null; amount: number | null } | null {
+export function parseCbeReceipt(
+  text: string,
+): { txNumber: string; receiverPhone: string | null; receiverName: string | null; amount: number | null } | null {
   const n = text.replace(/\s+/g, ' ').replace(/[""'']/g, '"');
 
   // Reference number: "Ref No: FT26123456789" or "Ref: FT26123456789" or "Reference: FT26123456789"
@@ -499,7 +503,9 @@ export function parseCbeReceipt(text: string): { txNumber: string; receiverPhone
 // ─── BOA receipt parser ───────────────────────────────────────────────────────
 // Handles SMS from Bank of Abyssinia (BOA).
 // Sample: "Dear Customer, ETB 200.00 has been transferred to account XXXXX6789. Ref: BOA2026XXXXXXX"
-export function parseBoaReceipt(text: string): { txNumber: string; receiverPhone: string | null; receiverName: string | null; amount: number | null } | null {
+export function parseBoaReceipt(
+  text: string,
+): { txNumber: string; receiverPhone: string | null; receiverName: string | null; amount: number | null } | null {
   const n = text.replace(/\s+/g, ' ').replace(/[""'']/g, '"');
 
   let txNumber: string | null = null;
@@ -528,7 +534,9 @@ export function parseBoaReceipt(text: string): { txNumber: string; receiverPhone
 
 // ─── Dashen Bank receipt parser ───────────────────────────────────────────────
 // Sample: "Dashen Bank: ETB 300.00 sent to 0911234567. Transaction Ref: DB20260112345"
-export function parseDashenReceipt(text: string): { txNumber: string; receiverPhone: string | null; receiverName: string | null; amount: number | null } | null {
+export function parseDashenReceipt(
+  text: string,
+): { txNumber: string; receiverPhone: string | null; receiverName: string | null; amount: number | null } | null {
   const n = text.replace(/\s+/g, ' ').replace(/[""'']/g, '"');
 
   let txNumber: string | null = null;
@@ -561,7 +569,9 @@ export function parseDashenReceipt(text: string): { txNumber: string; receiverPh
 // Received confirmation (older format):
 //   "You have received ETB 150.00 from 0912345678 (Meron). Receipt No: CB20260512345"
 //   "You have successfully transferred ETB 150.00 to 0912345678 (Meron). Receipt No: CB20260512345"
-export function parseCbeBirrReceipt(text: string): { txNumber: string; receiverPhone: string | null; receiverName: string | null; amount: number | null } | null {
+export function parseCbeBirrReceipt(
+  text: string,
+): { txNumber: string; receiverPhone: string | null; receiverName: string | null; amount: number | null } | null {
   const n = text.replace(/\s+/g, ' ').replace(/[""'']/g, '"');
 
   // Must mention CBE Birr explicitly (to avoid matching other banks)
@@ -645,7 +655,12 @@ export function parseCbeBirrReceipt(text: string): { txNumber: string; receiverP
 }
 
 // ─── Universal receipt parser — tries all banks ───────────────────────────────
-type ParsedReceipt = { txNumber: string; receiverPhone: string | null; receiverName: string | null; amount: number | null };
+type ParsedReceipt = {
+  txNumber: string;
+  receiverPhone: string | null;
+  receiverName: string | null;
+  amount: number | null;
+};
 
 export function parseAnyReceipt(text: string): ParsedReceipt | null {
   return (
@@ -667,7 +682,14 @@ export function validateDepositReceipt({
   expectedAmount: number;
   accountPhone?: string | null;
   accountName?: string | null;
-}): { ok: true; txNumber: string; amount: number; } | { ok: false; reason: 'NO_RECEIPT' | 'PHONE_MISMATCH' | 'NAME_MISMATCH' | 'AMOUNT_MISMATCH'; txNumber?: string; amount?: number; } {
+}):
+  | { ok: true; txNumber: string; amount: number }
+  | {
+      ok: false;
+      reason: 'NO_RECEIPT' | 'PHONE_MISMATCH' | 'NAME_MISMATCH' | 'AMOUNT_MISMATCH';
+      txNumber?: string;
+      amount?: number;
+    } {
   // Try all supported banks: Telebirr, CBE, CBE Birr, BOA, Dashen
   const parsed = parseAnyReceipt(receipt);
   if (!parsed) {
@@ -765,22 +787,21 @@ export async function logDepositAttempt(params: {
   try {
     await (prisma as any).depositAttempt.create({
       data: {
-        deposit_id:       params.depositId       ?? null,
-        player_id:        params.playerId        ?? null,
-        tx_number_parsed: params.txNumberParsed  ?? null,
-        raw_sms:          params.rawSms          ?? null,
-        outcome:          params.outcome,
-        failure_reason:   params.failureReason   ?? null,
-        amount_expected:  params.amountExpected  ?? null,
-        amount_parsed:    params.amountParsed    ?? null,
-        source:           params.source          ?? 'bot',
+        deposit_id: params.depositId ?? null,
+        player_id: params.playerId ?? null,
+        tx_number_parsed: params.txNumberParsed ?? null,
+        raw_sms: params.rawSms ?? null,
+        outcome: params.outcome,
+        failure_reason: params.failureReason ?? null,
+        amount_expected: params.amountExpected ?? null,
+        amount_parsed: params.amountParsed ?? null,
+        source: params.source ?? 'bot',
       },
     });
   } catch (err) {
     console.error('[DepositAudit] Failed to log deposit attempt:', err);
   }
 }
-
 
 /**
  * Shared deposit claim logic — used by both text receipt and photo OCR handlers.
@@ -790,14 +811,21 @@ export async function processDepositClaim(
   playerId: string,
   txNumber: string,
   auditCtx?: { rawSms?: string; amountParsed?: number | undefined; source?: 'bot' | 'admin' },
-): Promise<{ success: true; amount: number; bonusAmount: number } | { success: false; reason: 'NOT_FOUND' | 'CLAIMED' | 'CANCELLED' | 'FRAUD_AMOUNT' | 'NOT_IN_TRUTH_STORE' }> {
+): Promise<
+  | { success: true; amount: number; bonusAmount: number }
+  | { success: false; reason: 'NOT_FOUND' | 'CLAIMED' | 'CANCELLED' | 'FRAUD_AMOUNT' | 'NOT_IN_TRUTH_STORE' }
+> {
   const deposit = await prisma.pendingDeposit.findUnique({ where: { tx_number: txNumber } });
 
   if (!deposit) {
     void logDepositAttempt({
-      playerId, txNumberParsed: txNumber, rawSms: auditCtx?.rawSms,
-      outcome: 'failure', failureReason: 'NOT_FOUND',
-      amountParsed: auditCtx?.amountParsed, source: auditCtx?.source ?? 'bot',
+      playerId,
+      txNumberParsed: txNumber,
+      rawSms: auditCtx?.rawSms,
+      outcome: 'failure',
+      failureReason: 'NOT_FOUND',
+      amountParsed: auditCtx?.amountParsed,
+      source: auditCtx?.source ?? 'bot',
     });
     return { success: false, reason: 'NOT_FOUND' };
   }
@@ -821,9 +849,14 @@ export async function processDepositClaim(
 
     if (!truth) {
       void logDepositAttempt({
-        depositId: deposit.id, playerId, txNumberParsed: txNumber, rawSms: auditCtx?.rawSms,
-        outcome: 'failure', failureReason: 'NOT_IN_TRUTH_STORE',
-        amountExpected: pendingAmount, amountParsed: auditCtx?.amountParsed,
+        depositId: deposit.id,
+        playerId,
+        txNumberParsed: txNumber,
+        rawSms: auditCtx?.rawSms,
+        outcome: 'failure',
+        failureReason: 'NOT_IN_TRUTH_STORE',
+        amountExpected: pendingAmount,
+        amountParsed: auditCtx?.amountParsed,
         source: auditCtx?.source ?? 'bot',
       });
       return { success: false, reason: 'NOT_IN_TRUTH_STORE' };
@@ -831,9 +864,14 @@ export async function processDepositClaim(
 
     if (truth.is_used) {
       void logDepositAttempt({
-        depositId: deposit.id, playerId, txNumberParsed: txNumber, rawSms: auditCtx?.rawSms,
-        outcome: 'failure', failureReason: 'CLAIMED',
-        amountExpected: pendingAmount, amountParsed: auditCtx?.amountParsed,
+        depositId: deposit.id,
+        playerId,
+        txNumberParsed: txNumber,
+        rawSms: auditCtx?.rawSms,
+        outcome: 'failure',
+        failureReason: 'CLAIMED',
+        amountExpected: pendingAmount,
+        amountParsed: auditCtx?.amountParsed,
         source: auditCtx?.source ?? 'bot',
       });
       return { success: false, reason: 'CLAIMED' };
@@ -844,9 +882,14 @@ export async function processDepositClaim(
     // Strict verification: User's claim (PendingDeposit) must match the truth (ReceivedSms).
     if (Math.abs(truthAmount - pendingAmount) > 0.01) {
       void logDepositAttempt({
-        depositId: deposit.id, playerId, txNumberParsed: txNumber, rawSms: auditCtx?.rawSms,
-        outcome: 'failure', failureReason: 'FRAUD_AMOUNT',
-        amountExpected: pendingAmount, amountParsed: truthAmount,
+        depositId: deposit.id,
+        playerId,
+        txNumberParsed: txNumber,
+        rawSms: auditCtx?.rawSms,
+        outcome: 'failure',
+        failureReason: 'FRAUD_AMOUNT',
+        amountExpected: pendingAmount,
+        amountParsed: truthAmount,
         source: auditCtx?.source ?? 'bot',
       });
       return { success: false, reason: 'FRAUD_AMOUNT' };
@@ -855,18 +898,28 @@ export async function processDepositClaim(
 
   if (deposit.status === 'claimed') {
     void logDepositAttempt({
-      depositId: deposit.id, playerId, txNumberParsed: txNumber, rawSms: auditCtx?.rawSms,
-      outcome: 'failure', failureReason: 'CLAIMED',
-      amountExpected: pendingAmount, amountParsed: auditCtx?.amountParsed,
+      depositId: deposit.id,
+      playerId,
+      txNumberParsed: txNumber,
+      rawSms: auditCtx?.rawSms,
+      outcome: 'failure',
+      failureReason: 'CLAIMED',
+      amountExpected: pendingAmount,
+      amountParsed: auditCtx?.amountParsed,
       source: auditCtx?.source ?? 'bot',
     });
     return { success: false, reason: 'CLAIMED' };
   }
   if (deposit.status === 'cancelled') {
     void logDepositAttempt({
-      depositId: deposit.id, playerId, txNumberParsed: txNumber, rawSms: auditCtx?.rawSms,
-      outcome: 'failure', failureReason: 'CANCELLED',
-      amountExpected: pendingAmount, amountParsed: auditCtx?.amountParsed,
+      depositId: deposit.id,
+      playerId,
+      txNumberParsed: txNumber,
+      rawSms: auditCtx?.rawSms,
+      outcome: 'failure',
+      failureReason: 'CANCELLED',
+      amountExpected: pendingAmount,
+      amountParsed: auditCtx?.amountParsed,
       source: auditCtx?.source ?? 'bot',
     });
     return { success: false, reason: 'CANCELLED' };
@@ -880,83 +933,83 @@ export async function processDepositClaim(
   });
   const cfgMap = Object.fromEntries(bonusConfigs.map((c) => [c.key, c.value]));
   const bonusPct = cfgMap['deposit_bonus_pct'] ? parseFloat(cfgMap['deposit_bonus_pct']) : 0;
-  const bonusWallet = (cfgMap['deposit_bonus_wallet'] === 'main' ? 'main' : 'play') as 'main' | 'play';
+  const bonusWallet = cfgMap['deposit_bonus_wallet'] === 'main' ? 'main' : 'play';
   const now = new Date();
   const bonusStart = cfgMap['deposit_bonus_start'] ? new Date(cfgMap['deposit_bonus_start']) : null;
   const bonusEnd = cfgMap['deposit_bonus_end'] ? new Date(cfgMap['deposit_bonus_end']) : null;
-  const bonusActive =
-    bonusPct > 0 &&
-    (!bonusStart || now >= bonusStart) &&
-    (!bonusEnd || now <= bonusEnd);
-  const bonusAmount = bonusActive ? Math.round((amount * bonusPct) / 100 * 100) / 100 : 0;
+  const bonusActive = bonusPct > 0 && (!bonusStart || now >= bonusStart) && (!bonusEnd || now <= bonusEnd);
+  const bonusAmount = bonusActive ? Math.round(((amount * bonusPct) / 100) * 100) / 100 : 0;
 
   try {
-    await prisma.$transaction(async (tx) => {
-      // Atomic claim: only update if still pending — prevents double-claim race conditions.
-      // updateMany returns a count; if 0 rows updated, another request already claimed it.
-      const { count } = await tx.pendingDeposit.updateMany({
-        where: { id: deposit.id, status: 'pending' },
-        data: { status: 'claimed', player_id: playerId, claimed_at: new Date() },
-      });
-      if (count === 0) throw new Error('ALREADY_CLAIMED');
-
-      // Mark the truth record as used to prevent double-spending the same SMS.
-      // Skip when webhook is disabled (manual admin approval) — no truth record exists.
-      if (!isAdminManualApproval) {
-        await tx.receivedSms.update({
-          where: { tx_number: txNumber.toUpperCase() },
-          data: { is_used: true },
+    await prisma.$transaction(
+      async (tx) => {
+        // Atomic claim: only update if still pending — prevents double-claim race conditions.
+        // updateMany returns a count; if 0 rows updated, another request already claimed it.
+        const { count } = await tx.pendingDeposit.updateMany({
+          where: { id: deposit.id, status: 'pending' },
+          data: { status: 'claimed', player_id: playerId, claimed_at: new Date() },
         });
-      }
+        if (count === 0) throw new Error('ALREADY_CLAIMED');
 
-      const wallet = await tx.wallet.findUniqueOrThrow({
-        where: { player_id_type: { player_id: playerId, type: 'play' } },
-      });
-
-      await tx.wallet.update({
-        where: { id: wallet.id },
-        data: { balance: { increment: amount } },
-      });
-
-      await tx.transaction.create({
-        data: { wallet_id: wallet.id, type: 'deposit', amount, reference_id: txNumber },
-      });
-
-      // ── Apply deposit bonus ──────────────────────────────────────────────────
-      if (bonusAmount > 0) {
-        const bonusWalletRecord = await tx.wallet.findUniqueOrThrow({
-          where: { player_id_type: { player_id: playerId, type: bonusWallet } },
-        });
-        await tx.wallet.update({
-          where: { id: bonusWalletRecord.id },
-          data: { balance: { increment: bonusAmount } },
-        });
-        await tx.transaction.create({
-          data: {
-            wallet_id: bonusWalletRecord.id,
-            type: 'admin_credit',
-            amount: bonusAmount,
-            reference_id: txNumber,
-            note: `Deposit bonus ${bonusPct}% on ${amount} ETB`,
-          },
-        });
-      }
-
-      // Credit agent commission if player was referred by an active agent
-      const playerRecord = await tx.player.findUnique({
-        where: { id: playerId },
-        select: { agent_id: true },
-      });
-      if (playerRecord?.agent_id) {
-        const agentRecord = await tx.agent.findUnique({
-          where: { id: playerRecord.agent_id },
-          select: { is_active: true, approval_status: true },
-        });
-        if (agentRecord?.is_active && agentRecord.approval_status === 'approved') {
-          await AgentService.creditCommission(tx, playerRecord.agent_id, playerId, deposit.id, deposit.amount);
+        // Mark the truth record as used to prevent double-spending the same SMS.
+        // Skip when webhook is disabled (manual admin approval) — no truth record exists.
+        if (!isAdminManualApproval) {
+          await tx.receivedSms.update({
+            where: { tx_number: txNumber.toUpperCase() },
+            data: { is_used: true },
+          });
         }
-      }
-    }, { timeout: 15_000 });
+
+        const wallet = await tx.wallet.findUniqueOrThrow({
+          where: { player_id_type: { player_id: playerId, type: 'play' } },
+        });
+
+        await tx.wallet.update({
+          where: { id: wallet.id },
+          data: { balance: { increment: amount } },
+        });
+
+        await tx.transaction.create({
+          data: { wallet_id: wallet.id, type: 'deposit', amount, reference_id: txNumber },
+        });
+
+        // ── Apply deposit bonus ──────────────────────────────────────────────────
+        if (bonusAmount > 0) {
+          const bonusWalletRecord = await tx.wallet.findUniqueOrThrow({
+            where: { player_id_type: { player_id: playerId, type: bonusWallet } },
+          });
+          await tx.wallet.update({
+            where: { id: bonusWalletRecord.id },
+            data: { balance: { increment: bonusAmount } },
+          });
+          await tx.transaction.create({
+            data: {
+              wallet_id: bonusWalletRecord.id,
+              type: 'admin_credit',
+              amount: bonusAmount,
+              reference_id: txNumber,
+              note: `Deposit bonus ${bonusPct}% on ${amount} ETB`,
+            },
+          });
+        }
+
+        // Credit agent commission if player was referred by an active agent
+        const playerRecord = await tx.player.findUnique({
+          where: { id: playerId },
+          select: { agent_id: true },
+        });
+        if (playerRecord?.agent_id) {
+          const agentRecord = await tx.agent.findUnique({
+            where: { id: playerRecord.agent_id },
+            select: { is_active: true, approval_status: true },
+          });
+          if (agentRecord?.is_active && agentRecord.approval_status === 'approved') {
+            await AgentService.creditCommission(tx, playerRecord.agent_id, playerId, deposit.id, deposit.amount);
+          }
+        }
+      },
+      { timeout: 15_000 },
+    );
   } catch (err) {
     if (err instanceof Error && err.message === 'ALREADY_CLAIMED') {
       return { success: false, reason: 'CLAIMED' };
@@ -965,8 +1018,13 @@ export async function processDepositClaim(
   }
 
   void logDepositAttempt({
-    depositId: deposit.id, playerId, txNumberParsed: txNumber, rawSms: auditCtx?.rawSms,
-    outcome: 'success', amountExpected: amount, amountParsed: auditCtx?.amountParsed ?? amount,
+    depositId: deposit.id,
+    playerId,
+    txNumberParsed: txNumber,
+    rawSms: auditCtx?.rawSms,
+    outcome: 'success',
+    amountExpected: amount,
+    amountParsed: auditCtx?.amountParsed ?? amount,
     source: auditCtx?.source ?? 'bot',
   });
 
@@ -1019,11 +1077,14 @@ if (BOT_TOKEN) {
   console.log('[Bot] ✅ Bot instance created successfully');
 
   // ─── Admin Helper: Get file_id from media ───────────────────────────────────
-  // ADMIN_IDS: Replace with your actual Telegram user IDs
-  const ADMIN_IDS = [
-    123456789, // TODO: Replace with your admin Telegram ID
-    // Add more admin IDs here
-  ];
+  // ADMIN_IDS: comma-separated Telegram numeric IDs allowed to use this helper.
+  // Configure via ADMIN_TELEGRAM_IDS env var; empty => no admins.
+  const ADMIN_IDS: number[] = (process.env['ADMIN_TELEGRAM_IDS'] ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+    .map((s) => Number(s))
+    .filter((n) => Number.isFinite(n));
 
   function isAdminUser(userId: number): boolean {
     return ADMIN_IDS.includes(userId);
@@ -1032,42 +1093,37 @@ if (BOT_TOKEN) {
   // Photo file_id helper
   bot.on('message:photo', async (ctx) => {
     if (!isAdminUser(ctx.from.id)) return;
-    
+
     const photos = ctx.message.photo;
     const largest = photos[photos.length - 1]; // Highest resolution
-    
+
     if (!largest) {
       await ctx.reply('❌ No photo found');
       return;
     }
-    
+
     await ctx.reply(
-      `📸 Photo File ID:\n\n\`${largest.file_id}\`\n\n` +
-      `✅ Copy this ID for promotions in admin panel`,
-      { parse_mode: 'Markdown' }
+      `📸 Photo File ID:\n\n\`${largest.file_id}\`\n\n` + `✅ Copy this ID for promotions in admin panel`,
+      { parse_mode: 'Markdown' },
     );
   });
 
   // Video file_id helper
   bot.on('message:video', async (ctx) => {
     if (!isAdminUser(ctx.from.id)) return;
-    
-    await ctx.reply(
-      `🎥 Video File ID:\n\n\`${ctx.message.video.file_id}\`\n\n` +
-      `✅ Copy this ID for promotions`,
-      { parse_mode: 'Markdown' }
-    );
+
+    await ctx.reply(`🎥 Video File ID:\n\n\`${ctx.message.video.file_id}\`\n\n` + `✅ Copy this ID for promotions`, {
+      parse_mode: 'Markdown',
+    });
   });
 
   // GIF file_id helper
   bot.on('message:animation', async (ctx) => {
     if (!isAdminUser(ctx.from.id)) return;
-    
-    await ctx.reply(
-      `🎬 GIF File ID:\n\n\`${ctx.message.animation.file_id}\`\n\n` +
-      `✅ Copy this ID for promotions`,
-      { parse_mode: 'Markdown' }
-    );
+
+    await ctx.reply(`🎬 GIF File ID:\n\n\`${ctx.message.animation.file_id}\`\n\n` + `✅ Copy this ID for promotions`, {
+      parse_mode: 'Markdown',
+    });
   });
 
   console.log('[Bot] ✅ Bot instance created successfully');
@@ -1113,10 +1169,9 @@ if (BOT_TOKEN) {
     if (isMember) return next();
 
     // Block and prompt
-    await ctx.reply(
-      `⚠️ To use this bot you must first join our channel.\n\nJoin and then try again.`,
-      { reply_markup: buildJoinChannelMarkup(channelId) },
-    );
+    await ctx.reply(`⚠️ To use this bot you must first join our channel.\n\nJoin and then try again.`, {
+      reply_markup: buildJoinChannelMarkup(channelId),
+    });
   });
 
   /**
@@ -1154,24 +1209,18 @@ if (BOT_TOKEN) {
         try {
           const agent = await AgentService.linkAgent(agentId, telegramId);
           const inviteLink = `https://t.me/${botUsername}?start=ref_agent_${agent.id}`;
-          await ctx.reply(
-            `✅ Agent account activated!\n\n` +
-            `Share this link to invite players:\n${inviteLink}`,
-            { reply_markup: buildAgentMenu() },
-          );
+          await ctx.reply(`✅ Agent account activated!\n\n` + `Share this link to invite players:\n${inviteLink}`, {
+            reply_markup: buildAgentMenu(),
+          });
         } catch (err) {
           const msg = err instanceof Error ? err.message : '';
           if (msg === 'ALREADY_LINKED') {
-            await ctx.reply(
-              '⚠️ This agent link has already been activated by another account.',
-              { reply_markup: buildMainMenu() },
-            );
+            await ctx.reply('⚠️ This agent link has already been activated by another account.', {
+              reply_markup: buildMainMenu(),
+            });
           } else if (msg.includes('No Agent found')) {
             // Invalid agent ID — fall through to normal player flow below
-            await ctx.reply(
-              '👋 Welcome to Mada Bingo! Choose an Option below.',
-              { reply_markup: buildMainMenu() },
-            );
+            await ctx.reply('👋 Welcome to Mada Bingo! Choose an Option below.', { reply_markup: buildMainMenu() });
           } else {
             throw err;
           }
@@ -1267,11 +1316,9 @@ if (BOT_TOKEN) {
         });
         if (linkedAgent) {
           const playerInvite = `https://t.me/${botUsername}?start=ref_agent_${linkedAgent.id}`;
-          await ctx.reply(
-            `👋 Welcome back, Agent!\n\n` +
-            `Your player invite link:\n${playerInvite}`,
-            { reply_markup: buildAgentMenu() },
-          );
+          await ctx.reply(`👋 Welcome back, Agent!\n\n` + `Your player invite link:\n${playerInvite}`, {
+            reply_markup: buildAgentMenu(),
+          });
           return;
         }
       }
@@ -1282,20 +1329,14 @@ if (BOT_TOKEN) {
         await ctx.reply(
           '👋 Welcome to Mada Bingo!\n\n📱 To get started, please share your phone number by tapping the button below.',
           {
-            reply_markup: new Keyboard()
-              .requestContact('📲 Share Phone Number')
-              .resized()
-              .oneTime(),
+            reply_markup: new Keyboard().requestContact('📲 Share Phone Number').resized().oneTime(),
           },
         );
         return;
       }
 
       // Send the persistent main menu keyboard
-      await ctx.reply(
-        '👋 Welcome to Mada Bingo! Choose an Option below.',
-        { reply_markup: buildMainMenu() },
-      );
+      await ctx.reply('👋 Welcome to Mada Bingo! Choose an Option below.', { reply_markup: buildMainMenu() });
 
       // Daily login bonus — credit once per calendar day, non-blocking
       {
@@ -1312,7 +1353,9 @@ if (BOT_TOKEN) {
                 const { notifyDailyBonus } = await import('./notifications.js');
                 void notifyDailyBonus(telegramId, result.amount, result.streak);
               }
-            } catch { /* non-fatal */ }
+            } catch {
+              /* non-fatal */
+            }
           })();
         }
       }
@@ -1326,12 +1369,10 @@ if (BOT_TOKEN) {
   bot.hears('Play 🎮', async (ctx) => {
     if (!ctx.from) return;
     if (!(await isRegistered(BigInt(ctx.from.id)))) {
-      await ctx.reply(
-        '⚠️ Please register first to play. Tap Register 📝 to get started.',
-      );
+      await ctx.reply('⚠️ Please register first to play. Tap Register 📝 to get started.');
       return;
     }
-    await ctx.reply('🎮 Let\'s play!', {
+    await ctx.reply("🎮 Let's play!", {
       reply_markup: buildPlayReplyMarkup(MINI_APP_URL),
     });
   });
@@ -1347,15 +1388,9 @@ if (BOT_TOKEN) {
     }
 
     // Send a keyboard with a "Share Contact" button to collect phone number
-    await ctx.reply(
-      '📱 To register, please share your phone number by tapping the button below.',
-      {
-        reply_markup: new Keyboard()
-          .requestContact('📲 Share Phone Number')
-          .resized()
-          .oneTime(),
-      },
-    );
+    await ctx.reply('📱 To register, please share your phone number by tapping the button below.', {
+      reply_markup: new Keyboard().requestContact('📲 Share Phone Number').resized().oneTime(),
+    });
   });
 
   // ─── Contact handler — receives phone number after Register ───────────────
@@ -1457,10 +1492,9 @@ if (BOT_TOKEN) {
       if (channelId) {
         const isMember = await isChannelMember(bot!, ctx.from.id, channelId);
         if (!isMember) {
-          await ctx.reply(
-            `📢 One more step! Please join our channel to get updates and stay connected.`,
-            { reply_markup: buildJoinChannelMarkup(channelId) },
-          );
+          await ctx.reply(`📢 One more step! Please join our channel to get updates and stay connected.`, {
+            reply_markup: buildJoinChannelMarkup(channelId),
+          });
         }
       }
     } catch (err) {
@@ -1477,9 +1511,7 @@ if (BOT_TOKEN) {
     // Single query: check registration + fetch wallets together
     const player = await getRegisteredPlayerWithWallets(telegramId);
     if (!player) {
-      await ctx.reply(
-        '⚠️ Please register first to use this feature. Tap Register 📝 to get started.',
-      );
+      await ctx.reply('⚠️ Please register first to use this feature. Tap Register 📝 to get started.');
       return;
     }
 
@@ -1506,9 +1538,7 @@ if (BOT_TOKEN) {
     ]);
 
     if (!player) {
-      await ctx.reply(
-        '⚠️ Please register first to use this feature. Tap Register 📝 to get started.',
-      );
+      await ctx.reply('⚠️ Please register first to use this feature. Tap Register 📝 to get started.');
       return;
     }
 
@@ -1532,67 +1562,69 @@ if (BOT_TOKEN) {
     await ctx.reply('💰 ማስገባት የሚፈልጉትን መጠን ከ50 ብር ጀምሮ ያስጊቡ።');
   }
 
-async function handleWithdrawStart(ctx: import('grammy').Context) {
-  console.log('[Bot] handleWithdrawStart called for user:', ctx.from?.id);
-  
-  try {
-    if (!ctx.from) {
-      console.log('[Bot] No ctx.from in handleWithdrawStart');
-      return;
-    }
-    
-    const telegramId = BigInt(ctx.from.id);
-    console.log('[Bot] Processing withdrawal for telegramId:', telegramId);
-    
-    if (!(await isRegistered(telegramId))) {
-      console.log('[Bot] User not registered:', telegramId);
-      await ctx.reply('⚠️ Please register first to use this feature. Tap Register 📝 to get started.');
-      return;
-    }
+  async function handleWithdrawStart(ctx: import('grammy').Context) {
+    console.log('[Bot] handleWithdrawStart called for user:', ctx.from?.id);
 
-    const player = await getRegisteredPlayerWithWallets(telegramId);
-    if (!player) {
-      console.log('[Bot] No player found after registration check:', telegramId);
-      await ctx.reply('⚠️ Please register first. Tap Register 📝 to get started.');
-      return;
-    }
+    try {
+      if (!ctx.from) {
+        console.log('[Bot] No ctx.from in handleWithdrawStart');
+        return;
+      }
 
-    console.log('[Bot] Player found:', player.id, 'wallets:', player.wallets.length);
+      const telegramId = BigInt(ctx.from.id);
+      console.log('[Bot] Processing withdrawal for telegramId:', telegramId);
 
-    const mainWallet = player.wallets.find(w => w.type === 'main');
-    console.log('[Bot] Main wallet:', mainWallet ? `${mainWallet.balance} ${mainWallet.type}` : 'not found');
-    
-    if (!mainWallet || Number(mainWallet.balance) < 100) {
-      console.log('[Bot] Insufficient balance for withdrawal:', mainWallet?.balance || '0');
-      await ctx.reply(
-        `⚠️  ዋሌት ውስጥ በቂ ሳንቲም የለዎትም።\n\n` +
-        `የአሁን ሂሳብ: ${mainWallet?.balance || '0'} ብር\n` +
-        `አነስተኛ የማውጣት መጠን: 100 ብር\n\n` +
-        `እባክዎ በጨዋታ ውስጥ በማሸነፍ ወይም ቦነስ በመለወጥ  ዋሌት ሒሳብዎን ያሳድጉ።`
+      if (!(await isRegistered(telegramId))) {
+        console.log('[Bot] User not registered:', telegramId);
+        await ctx.reply('⚠️ Please register first to use this feature. Tap Register 📝 to get started.');
+        return;
+      }
+
+      const player = await getRegisteredPlayerWithWallets(telegramId);
+      if (!player) {
+        console.log('[Bot] No player found after registration check:', telegramId);
+        await ctx.reply('⚠️ Please register first. Tap Register 📝 to get started.');
+        return;
+      }
+
+      console.log('[Bot] Player found:', player.id, 'wallets:', player.wallets.length);
+
+      const mainWallet = player.wallets.find((w) => w.type === 'main');
+      console.log('[Bot] Main wallet:', mainWallet ? `${mainWallet.balance} ${mainWallet.type}` : 'not found');
+
+      if (!mainWallet || Number(mainWallet.balance) < 100) {
+        console.log('[Bot] Insufficient balance for withdrawal:', mainWallet?.balance || '0');
+        await ctx.reply(
+          `⚠️  ዋሌት ውስጥ በቂ ሳንቲም የለዎትም።\n\n` +
+            `የአሁን ሂሳብ: ${mainWallet?.balance || '0'} ብር\n` +
+            `አነስተኛ የማውጣት መጠን: 100 ብር\n\n` +
+            `እባክዎ በጨዋታ ውስጥ በማሸነፍ ወይም ቦነስ በመለወጥ  ዋሌት ሒሳብዎን ያሳድጉ።`,
+        );
+        return;
+      }
+
+      console.log('[Bot] Setting withdrawal session for user:', telegramId);
+      withdrawSessions.set(telegramId, { step: 'awaiting_amount', lastActivity: Date.now() });
+      console.log(
+        '[Bot] Session set. Current sessions:',
+        withdrawSessions.size,
+        'Session for user:',
+        withdrawSessions.has(telegramId),
       );
-      return;
-    }
 
-    console.log('[Bot] Setting withdrawal session for user:', telegramId);
-    withdrawSessions.set(telegramId, { step: 'awaiting_amount', lastActivity: Date.now() });
-    console.log('[Bot] Session set. Current sessions:', withdrawSessions.size, 'Session for user:', withdrawSessions.has(telegramId));
-    
-    console.log('[Bot] Sending withdrawal prompt to user:', telegramId);
-    await ctx.reply(
-      `💰 ማውጣት የሚፈልጉትን መጠን ያስጊቡ።\n\n` +
-      `አነስተኛ መጠን: 100 ብር\n` +
-      `የአሁን  ዋሌት ሒሳብ: ${mainWallet.balance} ብር\n\n` 
+      console.log('[Bot] Sending withdrawal prompt to user:', telegramId);
+      await ctx.reply(
+        `💰 ማውጣት የሚፈልጉትን መጠን ያስጊቡ።\n\n` + `አነስተኛ መጠን: 100 ብር\n` + `የአሁን  ዋሌት ሒሳብ: ${mainWallet.balance} ብር\n\n`,
+      );
 
-    );
-    
-    console.log('[Bot] handleWithdrawStart completed successfully for user:', telegramId);
-  } catch (error) {
-    console.error('[Bot] Error in handleWithdrawStart:', error);
-    if (ctx.from) {
-      await ctx.reply('❌ Something went wrong. Please try again later.').catch(console.error);
+      console.log('[Bot] handleWithdrawStart completed successfully for user:', telegramId);
+    } catch (error) {
+      console.error('[Bot] Error in handleWithdrawStart:', error);
+      if (ctx.from) {
+        await ctx.reply('❌ Something went wrong. Please try again later.').catch(console.error);
+      }
     }
   }
-}
 
   bot.command('deposit', handleDepositStart);
 
@@ -1641,373 +1673,418 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
 
       console.log(`[Bot] Processing text message from ${telegramId}: "${text}"`);
 
-    // Ignore bot commands — they have their own handlers
-    if (text.startsWith('/')) return;
+      // Ignore bot commands — they have their own handlers
+      if (text.startsWith('/')) return;
 
-    // If the user pressed a menu button, clear any stale sessions and
-    // let the dedicated bot.hears() handler take over by NOT processing here
-    const allMenuButtons = MENU_BUTTONS.flat() as readonly string[];
-    const allAgentButtons = AGENT_MENU_BUTTONS.flat() as readonly string[];
-    if (allMenuButtons.includes(text) || allAgentButtons.includes(text)) {
-      console.log(`[Bot] Menu button "${text}" detected - clearing sessions, continuing to bot.hears()`);
-      depositSessions.delete(telegramId);
-      withdrawSessions.delete(telegramId);
-      // Pass through to bot.hears() handlers
-      return next();
-    }
+      // If the user pressed a menu button, clear any stale sessions and
+      // let the dedicated bot.hears() handler take over by NOT processing here
+      const allMenuButtons = MENU_BUTTONS.flat() as readonly string[];
+      const allAgentButtons = AGENT_MENU_BUTTONS.flat() as readonly string[];
+      if (allMenuButtons.includes(text) || allAgentButtons.includes(text)) {
+        console.log(`[Bot] Menu button "${text}" detected - clearing sessions, continuing to bot.hears()`);
+        depositSessions.delete(telegramId);
+        withdrawSessions.delete(telegramId);
+        // Pass through to bot.hears() handlers
+        return next();
+      }
 
-    const depositSession = depositSessions.get(telegramId);
-    const withdrawSession = withdrawSessions.get(telegramId);
+      const depositSession = depositSessions.get(telegramId);
+      const withdrawSession = withdrawSessions.get(telegramId);
 
-    console.log('[Bot] Session check for user', telegramId, '- deposit:', !!depositSession, 'withdraw:', !!withdrawSession);
+      console.log(
+        '[Bot] Session check for user',
+        telegramId,
+        '- deposit:',
+        !!depositSession,
+        'withdraw:',
+        !!withdrawSession,
+      );
 
-    // Only process if user is in an active session (not a menu button)
-    if (!depositSession && !withdrawSession) {
-      console.log(`[Bot] No active sessions for user ${telegramId} - ignoring message: "${text}"`);
-      return next();
-    }
+      // Only process if user is in an active session (not a menu button)
+      if (!depositSession && !withdrawSession) {
+        console.log(`[Bot] No active sessions for user ${telegramId} - ignoring message: "${text}"`);
+        return next();
+      }
 
-    // Handle deposit conversation
-    if (depositSession) {
-      // ── Step 1: awaiting amount ───────────────────────────────────────────────
-      if (depositSession.step === 'awaiting_amount') {
-        const amount = Number(text);
-        if (!Number.isFinite(amount) || amount < 50) {
-          await ctx.reply('⚠️ እባክዎ ትክክለኛ መጠን (ከ50 ብር ጀምሮ) ያስጊቡ።');
+      // Handle deposit conversation
+      if (depositSession) {
+        // ── Step 1: awaiting amount ───────────────────────────────────────────────
+        if (depositSession.step === 'awaiting_amount') {
+          const amount = Number(text);
+          if (!Number.isFinite(amount) || amount < 50) {
+            await ctx.reply('⚠️ እባክዎ ትክክለኛ መጠን (ከ50 ብር ጀምሮ) ያስጊቡ።');
+            return;
+          }
+
+          const { text: instructionText, telebirrNumber, receiverName } = await buildDepositInstructionText(amount);
+          depositSessions.set(telegramId, {
+            step: 'awaiting_receipt',
+            amount,
+            telebirrNumber,
+            receiverName,
+            lastActivity: Date.now(),
+          });
+          await ctx.reply(instructionText, { parse_mode: 'Markdown' });
           return;
         }
 
-        const { text: instructionText, telebirrNumber, receiverName } = await buildDepositInstructionText(amount);
-        depositSessions.set(telegramId, { step: 'awaiting_receipt', amount, telebirrNumber, receiverName, lastActivity: Date.now() });
-        await ctx.reply(instructionText, { parse_mode: 'Markdown' });
+        // ── Step 2: awaiting receipt paste ────────────────────────────────────────
+        if (depositSession.step === 'awaiting_receipt') {
+          // Resolve player early so we can attach player_id to all audit log entries
+          const receiptPlayer = await getRegisteredPlayerWithWallets(telegramId);
+          const auditPlayerId = receiptPlayer?.id ?? null;
+
+          const parsed = parseTelebirrReceipt(text);
+          if (!parsed) {
+            void logDepositAttempt({
+              playerId: auditPlayerId,
+              rawSms: text,
+              outcome: 'failure',
+              failureReason: 'NO_RECEIPT',
+              amountExpected: depositSession.amount,
+            });
+            await ctx.reply('⚠️ ደረሰኙን ማግኘት አልተቻለም። እባክዎ የቴሌብር ደረሰኝ SMS ን ሙሉ በሙሉ ይለጥፉ።');
+            return;
+          }
+
+          // Validate receiver phone matches any active deposit account
+          if (parsed.receiverPhone) {
+            const activeAccounts = await prisma.depositAccount.findMany({ where: { is_active: true } });
+            const matchedAccount = activeAccounts.find((a: { phone: string }) =>
+              phoneMatches(parsed.receiverPhone!, a.phone),
+            );
+
+            // Fall back to legacy config if no deposit accounts exist yet
+            if (activeAccounts.length === 0) {
+              if (!phoneMatches(parsed.receiverPhone, depositSession.telebirrNumber)) {
+                void logDepositAttempt({
+                  playerId: auditPlayerId,
+                  txNumberParsed: parsed.txNumber,
+                  rawSms: text,
+                  outcome: 'failure',
+                  failureReason: 'PHONE_MISMATCH',
+                  amountExpected: depositSession.amount,
+                  amountParsed: parsed.amount,
+                });
+                await ctx.reply(
+                  `❌ ደረሰኙ ትክክለኛ አይደለም።\n\nብሩ መላክ ያለበት ወደ ${depositSession.telebirrNumber} ነው።\nእባክዎ ትክክለኛ ደረሰኝ ይለጥፉ ወይም ድጋፍ ያግኙ።`,
+                );
+                return;
+              }
+            } else if (!matchedAccount) {
+              void logDepositAttempt({
+                playerId: auditPlayerId,
+                txNumberParsed: parsed.txNumber,
+                rawSms: text,
+                outcome: 'failure',
+                failureReason: 'PHONE_MISMATCH',
+                amountExpected: depositSession.amount,
+                amountParsed: parsed.amount,
+              });
+              await ctx.reply(`❌ ደረሰኙ ትክክለኛ አይደለም።\n\nብሩ ወደ ትክክለኛ አካውንት አልተላከም።\nእባክዎ ትክክለኛ ደረሰኝ ይለጥፉ ወይም ድጋፍ ያግኙ።`);
+              return;
+            }
+          }
+
+          // Validate receiver name against the matched account (if name is in SMS)
+          if (parsed.receiverName) {
+            const activeAccounts = await prisma.depositAccount.findMany({ where: { is_active: true } });
+            if (activeAccounts.length > 0) {
+              const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+              const smsName = normalize(parsed.receiverName);
+              const nameMatched = activeAccounts.some((a: { name: string }) => {
+                const configName = normalize(a.name);
+                return smsName.includes(configName) || configName.includes(smsName);
+              });
+              if (!nameMatched) {
+                void logDepositAttempt({
+                  playerId: auditPlayerId,
+                  txNumberParsed: parsed.txNumber,
+                  rawSms: text,
+                  outcome: 'failure',
+                  failureReason: 'NAME_MISMATCH',
+                  amountExpected: depositSession.amount,
+                  amountParsed: parsed.amount,
+                });
+                await ctx.reply(`❌ ደረሰኙ ትክክለኛ አይደለም።\n\nተቀባዩ ስም አይዛመድም። እባክዎ ትክክለኛ ደረሰኝ ይለጥፉ ወይም ድጋፍ ያግኙ።`);
+                return;
+              }
+            } else if (depositSession.receiverName) {
+              // Legacy fallback
+              const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+              const smsName = normalize(parsed.receiverName);
+              const configName = normalize(depositSession.receiverName);
+              if (!smsName.includes(configName) && !configName.includes(smsName)) {
+                void logDepositAttempt({
+                  playerId: auditPlayerId,
+                  txNumberParsed: parsed.txNumber,
+                  rawSms: text,
+                  outcome: 'failure',
+                  failureReason: 'NAME_MISMATCH',
+                  amountExpected: depositSession.amount,
+                  amountParsed: parsed.amount,
+                });
+                await ctx.reply(`❌ ደረሰኙ ትክክለኛ አይደለም።\n\nተቀባዩ ስም አይዛመድም። እባክዎ ትክክለኛ ደረሰኝ ይለጥፉ ወይም ድጋፍ ያግኙ።`);
+                return;
+              }
+            }
+          }
+
+          // Validate SMS amount matches the amount the player declared in step 1
+          // Allow ±1 ETB tolerance to account for rounding in different SMS formats
+          if (parsed.amount !== null) {
+            const tolerance = 1;
+            if (Math.abs(parsed.amount - depositSession.amount) > tolerance) {
+              void logDepositAttempt({
+                playerId: auditPlayerId,
+                txNumberParsed: parsed.txNumber,
+                rawSms: text,
+                outcome: 'failure',
+                failureReason: 'AMOUNT_MISMATCH',
+                amountExpected: depositSession.amount,
+                amountParsed: parsed.amount,
+              });
+              await ctx.reply(
+                `❌ የደረሰኙ መጠን አይዛመድም።\n\nያስገቡት መጠን: ${depositSession.amount} ብር\nደረሰኙ ላይ ያለው: ${parsed.amount} ብር\n\nእባክዎ ትክክለኛ ደረሰኝ ይለጥፉ።`,
+              );
+              return;
+            }
+          }
+
+          const player = receiptPlayer;
+          if (!player) {
+            depositSessions.delete(telegramId);
+            await ctx.reply('⚠️ Please register first. Tap Register 📝 to get started.');
+            return;
+          }
+
+          try {
+            const isTelebirrTxId = /^[A-Z0-9]{6,20}$/.test(parsed.txNumber) && /[A-Z]/.test(parsed.txNumber);
+            const depositAmount = parsed.amount ?? depositSession.amount;
+
+            if (isTelebirrTxId) {
+              try {
+                await prisma.pendingDeposit.create({
+                  data: {
+                    tx_number: parsed.txNumber,
+                    amount: depositAmount,
+                    status: 'pending',
+                    player_id: player.id,
+                  },
+                });
+              } catch {
+                await prisma.pendingDeposit.updateMany({
+                  where: { tx_number: parsed.txNumber, player_id: null },
+                  data: { player_id: player.id },
+                });
+              }
+            } else {
+              depositSessions.delete(telegramId);
+              void logDepositAttempt({
+                playerId: player.id,
+                txNumberParsed: parsed.txNumber,
+                rawSms: text,
+                outcome: 'failure',
+                failureReason: 'INVALID_TX_ID',
+                amountExpected: depositSession.amount,
+                amountParsed: parsed.amount,
+              });
+              await ctx.reply(
+                '❌ ደረሰኙ ትክክለኛ የTelebirr ደረሰኝ አይደለም። እባክዎ ትክክለኛ ደረሰኝ ያጋሩ።\n\n❌ Invalid receipt. Please share a valid Telebirr receipt.',
+              );
+              return;
+            }
+
+            // ── Deposits > 100 ETB require admin approval ─────────────────────
+            if (depositAmount > 100) {
+              depositSessions.delete(telegramId);
+              const pendingRecord = await prisma.pendingDeposit.findUnique({ where: { tx_number: parsed.txNumber } });
+              void logDepositAttempt({
+                depositId: pendingRecord?.id ?? null,
+                playerId: player.id,
+                txNumberParsed: parsed.txNumber,
+                rawSms: text,
+                outcome: 'pending_approval',
+                amountExpected: depositAmount,
+                amountParsed: parsed.amount,
+              });
+              await ctx.reply(
+                `⏳ እየተሰራ ነው...\n\nየ ${depositAmount} ብር ክፍያዎ ተቀብለናል እና እየተሰራ ነው። ከጥቂት ጊዜ ውስጥ ሂሳቡ ይጨምርልዎታል።\n\n⏳ Processing your deposit of ${depositAmount} ETB. Your balance will be updated shortly.\n\nRef: ${parsed.txNumber}`,
+              );
+              return;
+            }
+
+            // ── Auto-approve for ≤ 100 ETB ────────────────────────────────────
+            const result = await processDepositClaim(player.id, parsed.txNumber, {
+              rawSms: text,
+              amountParsed: parsed.amount ?? undefined,
+            });
+
+            depositSessions.delete(telegramId);
+
+            if (!result.success) {
+              const msgs: Record<string, string> = {
+                NOT_FOUND: '❌ Transaction number not found. Please contact support.',
+                CLAIMED: '❌ This transaction has already been used. Please contact support.',
+                CANCELLED: '❌ This transaction has been cancelled. Please contact support.',
+                NOT_IN_TRUTH_STORE:
+                  '⏳ Payment not yet confirmed by the bank. Please wait a moment and try again, or contact support.',
+                FRAUD_AMOUNT:
+                  '❌ The amount in your receipt does not match what you entered. Please check and try again.',
+              };
+              await ctx.reply(msgs[result.reason] ?? '❌ Something went wrong. Please contact support.');
+              return;
+            }
+
+            await ctx.reply(`✅ Your deposit of ${result.amount} ETB is Approved.\n\nRef: ${parsed.txNumber}`);
+          } catch (err) {
+            console.error('[Bot] deposit receipt handler error:', err);
+            await ctx.reply('❌ Something went wrong. Please try again later or contact support.');
+          }
+        }
         return;
       }
 
-      // ── Step 2: awaiting receipt paste ────────────────────────────────────────
-      if (depositSession.step === 'awaiting_receipt') {
-        // Resolve player early so we can attach player_id to all audit log entries
-        const receiptPlayer = await getRegisteredPlayerWithWallets(telegramId);
-        const auditPlayerId = receiptPlayer?.id ?? null;
+      // Handle withdrawal conversation
+      if (withdrawSession) {
+        console.log('[Bot] Processing withdrawal session for user:', telegramId, 'step:', withdrawSession.step);
+        // ── Step 1: awaiting amount ───────────────────────────────────────────────
+        if (withdrawSession.step === 'awaiting_amount') {
+          console.log('[Bot] Processing withdrawal amount:', text);
+          const amount = Number(text);
+          console.log('[Bot] Parsed amount:', amount, 'isFinite:', Number.isFinite(amount));
+          if (!Number.isFinite(amount) || amount <= 0) {
+            console.log('[Bot] Invalid amount - sending error message');
+            await ctx.reply('⚠️ እባክዎ ትክክለኛ መጠን ያስጊቡ።');
+            return;
+          }
 
-        const parsed = parseTelebirrReceipt(text);
-        if (!parsed) {
-          void logDepositAttempt({
-            playerId: auditPlayerId, rawSms: text, outcome: 'failure',
-            failureReason: 'NO_RECEIPT', amountExpected: depositSession.amount,
-          });
-          await ctx.reply('⚠️ ደረሰኙን ማግኘት አልተቻለም። እባክዎ የቴሌብር ደረሰኝ SMS ን ሙሉ በሙሉ ይለጥፉ።');
+          if (amount < 100) {
+            console.log('[Bot] Amount too small - sending minimum error');
+            await ctx.reply('⚠️ አነስተኛ የማውጣት መጠን 100 ብር ነው። እባክዎ ከ100 ብር በላይ ያስጊቡ።');
+            return;
+          }
+
+          // Check if user has sufficient balance
+          console.log('[Bot] Checking user balance for withdrawal...');
+          const player = await getRegisteredPlayerWithWallets(telegramId);
+          if (!player) {
+            withdrawSessions.delete(telegramId);
+            await ctx.reply('⚠️ Please register first. Tap Register 📝 to get started.');
+            return;
+          }
+
+          const mainWallet = player.wallets.find((w) => w.type === 'main');
+          console.log('[Bot] Main wallet found:', mainWallet ? `${mainWallet.balance} balance` : 'none');
+          if (!mainWallet || Number(mainWallet.balance) < amount) {
+            console.log('[Bot] Insufficient balance - current:', mainWallet?.balance, 'requested:', amount);
+            await ctx.reply(
+              `⚠️ = ዋሌት ውስጥ በቂ ሳንቲም የለዎትም።\n\nየአሁን ሂሳብ: ${mainWallet?.balance || '0'} ብር\nየጠየቁት መጠን: ${amount} ብር`,
+            );
+            return;
+          }
+
+          console.log('[Bot] Balance sufficient - moving to phone step');
+          withdrawSessions.set(telegramId, { step: 'awaiting_phone', amount, lastActivity: Date.now() });
+          console.log('[Bot] Sending phone number request to user');
+          await ctx.reply('📱 እባክዎ የቴሌብር ስልክ ቁጥርዎን ያስጊቡ (ለምሳሌ: 0911111111)።\n\nብሩ ወደዚህ ቁጥር ይላካል។');
           return;
         }
 
-        // Validate receiver phone matches any active deposit account
-        if (parsed.receiverPhone) {
-          const activeAccounts = await prisma.depositAccount.findMany({ where: { is_active: true } });
-          const matchedAccount = activeAccounts.find((a: { phone: string }) => phoneMatches(parsed.receiverPhone!, a.phone));
+        // ── Step 2: awaiting phone number ─────────────────────────────────────────
+        if (withdrawSession.step === 'awaiting_phone') {
+          const phone = text.trim();
+          if (!phone || phone.length < 10) {
+            await ctx.reply('⚠️ እባክዎ ትክክለኛ ስልክ ቁጥር ያስጊቡ (ለምሳሌ: 0911111111)።');
+            return;
+          }
 
-          // Fall back to legacy config if no deposit accounts exist yet
-          if (activeAccounts.length === 0) {
-            if (!phoneMatches(parsed.receiverPhone, depositSession.telebirrNumber)) {
-              void logDepositAttempt({
-                playerId: auditPlayerId, txNumberParsed: parsed.txNumber, rawSms: text,
-                outcome: 'failure', failureReason: 'PHONE_MISMATCH',
-                amountExpected: depositSession.amount, amountParsed: parsed.amount,
-              });
+          const player = await getRegisteredPlayerWithWallets(telegramId);
+          if (!player) {
+            withdrawSessions.delete(telegramId);
+            await ctx.reply('⚠️ Please register first. Tap Register 📝 to get started.');
+            return;
+          }
+
+          try {
+            // Check balance once more before creating the request
+            const mainWallet = player.wallets.find((w) => w.type === 'main');
+            if (!mainWallet || Number(mainWallet.balance) < withdrawSession.amount) {
+              withdrawSessions.delete(telegramId);
+              await ctx.reply(`⚠️ ዋሌት ውስጥ በቂ ሳንቲም የለዎትም።\n\nየአሁን ሂሳብ: ${mainWallet?.balance || '0'} ብር`);
+              return;
+            }
+
+            // Require minimum total deposit of 100 ETB before allowing any withdrawal
+            const playerWallets = await prisma.wallet.findMany({
+              where: { player_id: player.id },
+              select: { id: true },
+            });
+            const walletIds = playerWallets.map((w) => w.id);
+            const totalDepositAgg = await prisma.transaction.aggregate({
+              where: { wallet_id: { in: walletIds }, type: TxType.deposit },
+              _sum: { amount: true },
+            });
+            const totalDeposited = Number(totalDepositAgg._sum.amount ?? 0);
+            if (totalDeposited < 100) {
+              withdrawSessions.delete(telegramId);
               await ctx.reply(
-                `❌ ደረሰኙ ትክክለኛ አይደለም።\n\nብሩ መላክ ያለበት ወደ ${depositSession.telebirrNumber} ነው።\nእባክዎ ትክክለኛ ደረሰኝ ይለጥፉ ወይም ድጋፍ ያግኙ።`,
+                `⚠️ ገንዘብ ለማውጣት ቢያንስ 100 ብር ዲፖዚት ማድረግ አለብዎ።\n\n` + `እስካሁን ያስቀመጡት: ${totalDeposited.toFixed(0)} ብር`,
               );
               return;
             }
-          } else if (!matchedAccount) {
-            void logDepositAttempt({
-              playerId: auditPlayerId, txNumberParsed: parsed.txNumber, rawSms: text,
-              outcome: 'failure', failureReason: 'PHONE_MISMATCH',
-              amountExpected: depositSession.amount, amountParsed: parsed.amount,
-            });
-            await ctx.reply(
-              `❌ ደረሰኙ ትክክለኛ አይደለም።\n\nብሩ ወደ ትክክለኛ አካውንት አልተላከም።\nእባክዎ ትክክለኛ ደረሰኝ ይለጥፉ ወይም ድጋፍ ያግኙ።`,
-            );
-            return;
-          }
-        }
 
-        // Validate receiver name against the matched account (if name is in SMS)
-        if (parsed.receiverName) {
-          const activeAccounts = await prisma.depositAccount.findMany({ where: { is_active: true } });
-          if (activeAccounts.length > 0) {
-            const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
-            const smsName = normalize(parsed.receiverName);
-            const nameMatched = activeAccounts.some((a: { name: string }) => {
-              const configName = normalize(a.name);
-              return smsName.includes(configName) || configName.includes(smsName);
+            // Debit immediately to lock the funds, then create PendingWithdrawal record
+            await WalletService.debit(
+              player.id,
+              WalletType.main,
+              withdrawSession.amount,
+              TxType.withdrawal,
+              undefined,
+              `PENDING: Awaiting admin approval — phone: ${phone}`,
+            );
+
+            // Create a pending withdrawal record for admin to verify with tx ID
+            const pendingWithdrawal = await prisma.pendingWithdrawal.create({
+              data: {
+                player_id: player.id,
+                amount: withdrawSession.amount,
+                phone,
+                status: 'pending',
+              },
             });
-            if (!nameMatched) {
-              void logDepositAttempt({
-                playerId: auditPlayerId, txNumberParsed: parsed.txNumber, rawSms: text,
-                outcome: 'failure', failureReason: 'NAME_MISMATCH',
-                amountExpected: depositSession.amount, amountParsed: parsed.amount,
-              });
-              await ctx.reply(
-                `❌ ደረሰኙ ትክክለኛ አይደለም።\n\nተቀባዩ ስም አይዛመድም። እባክዎ ትክክለኛ ደረሰኝ ይለጥፉ ወይም ድጋፍ ያግኙ።`,
-              );
+
+            withdrawSessions.delete(telegramId);
+
+            await ctx.reply(
+              `✅ የማውጣት ጥያቄዎ ተቀብሏል!\n\n` +
+                `🆔 ጥያቄ ID: ${pendingWithdrawal.id.slice(0, 8).toUpperCase()}\n` +
+                `💵 መጠን: ${withdrawSession.amount} ብር\n` +
+                `📱 ስልክ: ${phone}\n\n` +
+                `⏳ አስተዳዳሪው ብሩን ከከፈለ በኋላ  (Telebirr) ግብይት ቁጥሩን ያስገባሉ። ስኬታማ ሲሆን ማሳወቂያ ይደርስዎታል።`,
+            );
+          } catch (err) {
+            withdrawSessions.delete(telegramId);
+
+            if (err instanceof Error && err.message.includes('insufficient')) {
+              await ctx.reply('⚠️ በቂ ሳንቲም የለዎትም። እባክዎ ሒሳብዎን ያጣሩ።');
               return;
             }
-          } else if (depositSession.receiverName) {
-            // Legacy fallback
-            const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
-            const smsName = normalize(parsed.receiverName);
-            const configName = normalize(depositSession.receiverName);
-            if (!smsName.includes(configName) && !configName.includes(smsName)) {
-              void logDepositAttempt({
-                playerId: auditPlayerId, txNumberParsed: parsed.txNumber, rawSms: text,
-                outcome: 'failure', failureReason: 'NAME_MISMATCH',
-                amountExpected: depositSession.amount, amountParsed: parsed.amount,
-              });
-              await ctx.reply(
-                `❌ ደረሰኙ ትክክለኛ አይደለም።\n\nተቀባዩ ስም አይዛመድም። እባክዎ ትክክለኛ ደረሰኝ ይለጥፉ ወይም ድጋፍ ያግኙ።`,
-              );
-              return;
-            }
+
+            console.error('[Bot] withdrawal request error:', err);
+            await ctx.reply('❌ ችግር ተፈጥሯል። እባክዎ ቆየት ብለው ይሞክሩ ወይም ድጋፍ ያግኙ።');
           }
         }
-
-        // Validate SMS amount matches the amount the player declared in step 1
-        // Allow ±1 ETB tolerance to account for rounding in different SMS formats
-        if (parsed.amount !== null) {
-          const tolerance = 1;
-          if (Math.abs(parsed.amount - depositSession.amount) > tolerance) {
-            void logDepositAttempt({
-              playerId: auditPlayerId, txNumberParsed: parsed.txNumber, rawSms: text,
-              outcome: 'failure', failureReason: 'AMOUNT_MISMATCH',
-              amountExpected: depositSession.amount, amountParsed: parsed.amount,
-            });
-            await ctx.reply(
-              `❌ የደረሰኙ መጠን አይዛመድም።\n\nያስገቡት መጠን: ${depositSession.amount} ብር\nደረሰኙ ላይ ያለው: ${parsed.amount} ብር\n\nእባክዎ ትክክለኛ ደረሰኝ ይለጥፉ።`,
-            );
-            return;
-          }
-        }
-
-        const player = receiptPlayer;
-        if (!player) {
-          depositSessions.delete(telegramId);
-          await ctx.reply('⚠️ Please register first. Tap Register 📝 to get started.');
-          return;
-        }
-
-        try {
-          const isTelebirrTxId = /^[A-Z0-9]{6,20}$/.test(parsed.txNumber) && /[A-Z]/.test(parsed.txNumber);
-          const depositAmount = parsed.amount ?? depositSession.amount;
-
-          if (isTelebirrTxId) {
-            try {
-              await prisma.pendingDeposit.create({
-                data: {
-                  tx_number: parsed.txNumber,
-                  amount: depositAmount,
-                  status: 'pending',
-                  player_id: player.id,
-                },
-              });
-            } catch {
-              await prisma.pendingDeposit.updateMany({
-                where: { tx_number: parsed.txNumber, player_id: null },
-                data: { player_id: player.id },
-              });
-            }
-          } else {
-            depositSessions.delete(telegramId);
-            void logDepositAttempt({
-              playerId: player.id, txNumberParsed: parsed.txNumber, rawSms: text,
-              outcome: 'failure', failureReason: 'INVALID_TX_ID',
-              amountExpected: depositSession.amount, amountParsed: parsed.amount,
-            });
-            await ctx.reply(
-              '❌ ደረሰኙ ትክክለኛ የTelebirr ደረሰኝ አይደለም። እባክዎ ትክክለኛ ደረሰኝ ያጋሩ።\n\n❌ Invalid receipt. Please share a valid Telebirr receipt.',
-            );
-            return;
-          }
-
-          // ── Deposits > 100 ETB require admin approval ─────────────────────
-          if (depositAmount > 100) {
-            depositSessions.delete(telegramId);
-            const pendingRecord = await prisma.pendingDeposit.findUnique({ where: { tx_number: parsed.txNumber } });
-            void logDepositAttempt({
-              depositId: pendingRecord?.id ?? null, playerId: player.id, txNumberParsed: parsed.txNumber, rawSms: text,
-              outcome: 'pending_approval', amountExpected: depositAmount, amountParsed: parsed.amount,
-            });
-            await ctx.reply(
-              `⏳ እየተሰራ ነው...\n\nየ ${depositAmount} ብር ክፍያዎ ተቀብለናል እና እየተሰራ ነው። ከጥቂት ጊዜ ውስጥ ሂሳቡ ይጨምርልዎታል።\n\n⏳ Processing your deposit of ${depositAmount} ETB. Your balance will be updated shortly.\n\nRef: ${parsed.txNumber}`,
-            );
-            return;
-          }
-
-          // ── Auto-approve for ≤ 100 ETB ────────────────────────────────────
-          const result = await processDepositClaim(player.id, parsed.txNumber, {
-            rawSms: text, amountParsed: parsed.amount ?? undefined,
-          });
-
-          depositSessions.delete(telegramId);
-
-          if (!result.success) {
-            const msgs: Record<string, string> = {
-              NOT_FOUND: '❌ Transaction number not found. Please contact support.',
-              CLAIMED: '❌ This transaction has already been used. Please contact support.',
-              CANCELLED: '❌ This transaction has been cancelled. Please contact support.',
-              NOT_IN_TRUTH_STORE: '⏳ Payment not yet confirmed by the bank. Please wait a moment and try again, or contact support.',
-              FRAUD_AMOUNT: '❌ The amount in your receipt does not match what you entered. Please check and try again.',
-            };
-            await ctx.reply(msgs[result.reason] ?? '❌ Something went wrong. Please contact support.');
-            return;
-          }
-
-          await ctx.reply(`✅ Your deposit of ${result.amount} ETB is Approved.\n\nRef: ${parsed.txNumber}`);
-        } catch (err) {
-          console.error('[Bot] deposit receipt handler error:', err);
-          await ctx.reply('❌ Something went wrong. Please try again later or contact support.');
-        }
-      }
-      return;
-    }
-
-    // Handle withdrawal conversation
-    if (withdrawSession) {
-      console.log('[Bot] Processing withdrawal session for user:', telegramId, 'step:', withdrawSession.step);
-      // ── Step 1: awaiting amount ───────────────────────────────────────────────
-      if (withdrawSession.step === 'awaiting_amount') {
-        console.log('[Bot] Processing withdrawal amount:', text);
-        const amount = Number(text);
-        console.log('[Bot] Parsed amount:', amount, 'isFinite:', Number.isFinite(amount));
-        if (!Number.isFinite(amount) || amount <= 0) {
-          console.log('[Bot] Invalid amount - sending error message');
-          await ctx.reply('⚠️ እባክዎ ትክክለኛ መጠን ያስጊቡ።');
-          return;
-        }
-
-        if (amount < 100) {
-          console.log('[Bot] Amount too small - sending minimum error');
-          await ctx.reply('⚠️ አነስተኛ የማውጣት መጠን 100 ብር ነው። እባክዎ ከ100 ብር በላይ ያስጊቡ።');
-          return;
-        }
-
-        // Check if user has sufficient balance
-        console.log('[Bot] Checking user balance for withdrawal...');
-        const player = await getRegisteredPlayerWithWallets(telegramId);
-        if (!player) {
-          withdrawSessions.delete(telegramId);
-          await ctx.reply('⚠️ Please register first. Tap Register 📝 to get started.');
-          return;
-        }
-
-        const mainWallet = player.wallets.find(w => w.type === 'main');
-        console.log('[Bot] Main wallet found:', mainWallet ? `${mainWallet.balance} balance` : 'none');
-        if (!mainWallet || Number(mainWallet.balance) < amount) {
-          console.log('[Bot] Insufficient balance - current:', mainWallet?.balance, 'requested:', amount);
-          await ctx.reply(`⚠️ = ዋሌት ውስጥ በቂ ሳንቲም የለዎትም።\n\nየአሁን ሂሳብ: ${mainWallet?.balance || '0'} ብር\nየጠየቁት መጠን: ${amount} ብር`);
-          return;
-        }
-
-        console.log('[Bot] Balance sufficient - moving to phone step');
-        withdrawSessions.set(telegramId, { step: 'awaiting_phone', amount, lastActivity: Date.now() });
-        console.log('[Bot] Sending phone number request to user');
-        await ctx.reply('📱 እባክዎ የቴሌብር ስልክ ቁጥርዎን ያስጊቡ (ለምሳሌ: 0911111111)።\n\nብሩ ወደዚህ ቁጥር ይላካል។');
         return;
       }
-
-      // ── Step 2: awaiting phone number ─────────────────────────────────────────
-      if (withdrawSession.step === 'awaiting_phone') {
-        const phone = text.trim();
-        if (!phone || phone.length < 10) {
-          await ctx.reply('⚠️ እባክዎ ትክክለኛ ስልክ ቁጥር ያስጊቡ (ለምሳሌ: 0911111111)።');
-          return;
-        }
-
-        const player = await getRegisteredPlayerWithWallets(telegramId);
-        if (!player) {
-          withdrawSessions.delete(telegramId);
-          await ctx.reply('⚠️ Please register first. Tap Register 📝 to get started.');
-          return;
-        }
-
-        try {
-          // Check balance once more before creating the request
-          const mainWallet = player.wallets.find(w => w.type === 'main');
-          if (!mainWallet || Number(mainWallet.balance) < withdrawSession.amount) {
-            withdrawSessions.delete(telegramId);
-            await ctx.reply(`⚠️ ዋሌት ውስጥ በቂ ሳንቲም የለዎትም።\n\nየአሁን ሂሳብ: ${mainWallet?.balance || '0'} ብር`);
-            return;
-          }
-
-          // Require minimum total deposit of 100 ETB before allowing any withdrawal
-          const playerWallets = await prisma.wallet.findMany({
-            where: { player_id: player.id },
-            select: { id: true },
-          });
-          const walletIds = playerWallets.map((w) => w.id);
-          const totalDepositAgg = await prisma.transaction.aggregate({
-            where: { wallet_id: { in: walletIds }, type: TxType.deposit },
-            _sum: { amount: true },
-          });
-          const totalDeposited = Number(totalDepositAgg._sum.amount ?? 0);
-          if (totalDeposited < 100) {
-            withdrawSessions.delete(telegramId);
-            await ctx.reply(
-              `⚠️ ገንዘብ ለማውጣት ቢያንስ 100 ብር ዲፖዚት ማድረግ አለብዎ።\n\n` +
-              `እስካሁን ያስቀመጡት: ${totalDeposited.toFixed(0)} ብር`
-            );
-            return;
-          }
-
-          // Debit immediately to lock the funds, then create PendingWithdrawal record
-          await WalletService.debit(
-            player.id,
-            WalletType.main,
-            withdrawSession.amount,
-            TxType.withdrawal,
-            undefined,
-            `PENDING: Awaiting admin approval — phone: ${phone}`,
-          );
-
-          // Create a pending withdrawal record for admin to verify with tx ID
-          const pendingWithdrawal = await prisma.pendingWithdrawal.create({
-            data: {
-              player_id: player.id,
-              amount: withdrawSession.amount,
-              phone,
-              status: 'pending',
-            },
-          });
-
-          withdrawSessions.delete(telegramId);
-
-          await ctx.reply(
-            `✅ የማውጣት ጥያቄዎ ተቀብሏል!\n\n` +
-            `🆔 ጥያቄ ID: ${pendingWithdrawal.id.slice(0, 8).toUpperCase()}\n` +
-            `💵 መጠን: ${withdrawSession.amount} ብር\n` +
-            `📱 ስልክ: ${phone}\n\n` +
-            `⏳ አስተዳዳሪው ብሩን ከከፈለ በኋላ  (Telebirr) ግብይት ቁጥሩን ያስገባሉ። ስኬታማ ሲሆን ማሳወቂያ ይደርስዎታል።`
-          );
-        } catch (err) {
-          withdrawSessions.delete(telegramId);
-
-          if (err instanceof Error && err.message.includes('insufficient')) {
-            await ctx.reply('⚠️ በቂ ሳንቲም የለዎትም። እባክዎ ሒሳብዎን ያጣሩ።');
-            return;
-          }
-
-          console.error('[Bot] withdrawal request error:', err);
-          await ctx.reply('❌ ችግር ተፈጥሯል። እባክዎ ቆየት ብለው ይሞክሩ ወይም ድጋፍ ያግኙ።');
-        }
+    } catch (error) {
+      console.error('[Bot] Error in message:text handler:', error);
+      try {
+        await ctx.reply('❌ Something went wrong. Please try again.');
+      } catch (replyError) {
+        console.error('[Bot] Failed to send error reply:', replyError);
       }
-      return;
     }
-  } catch (error) {
-    console.error('[Bot] Error in message:text handler:', error);
-    try {
-      await ctx.reply('❌ Something went wrong. Please try again.');
-    } catch (replyError) {
-      console.error('[Bot] Failed to send error reply:', replyError);
-    }
-  }
   });
 
   // ─── Photo handler — OCR DISABLED to prevent OOM (tesseract.js is memory-heavy) ────
@@ -2021,8 +2098,7 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
     // OCR disabled to prevent memory issues on 512MB instances
     // Users must paste text receipts instead
     await ctx.reply(
-      '📸 እባክዎ የደረሰኙን ጽሑፍ (SMS) ቀጥታ ይለጥፉ።\n\n' +
-      'ምስል መላክ በአሁኑ ወቅት አይደገፍም። የቴሌብር SMS ደረሰኙን Copy & Paste ያድርጉ።'
+      '📸 እባክዎ የደረሰኙን ጽሑፍ (SMS) ቀጥታ ይለጥፉ።\n\n' + 'ምስል መላክ በአሁኑ ወቅት አይደገፍም። የቴሌብር SMS ደረሰኙን Copy & Paste ያድርጉ።',
     );
   });
 
@@ -2035,14 +2111,12 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
     // Guard: player must be registered
     const player = await getRegisteredPlayerWithWallets(telegramId);
     if (!player) {
-      await ctx.reply(
-        '⚠️ Please register first to use this feature. Tap Register 📝 to get started.',
-      );
+      await ctx.reply('⚠️ Please register first to use this feature. Tap Register 📝 to get started.');
       return;
     }
 
     // Parse transaction number from command argument
-    const txNumber = (ctx.match as string)?.trim();
+    const txNumber = ctx.match?.trim();
     if (!txNumber) {
       await ctx.reply(
         '⚠️ Please provide a transaction number.\nUsage: /txn <transaction_number>\nExample: /txn TXN123456',
@@ -2058,74 +2132,71 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
       });
 
       if (!deposit) {
-        await ctx.reply(
-          '❌ Transaction number not found. Please contact support.',
-        );
+        await ctx.reply('❌ Transaction number not found. Please contact support.');
         return;
       }
 
       if (deposit.status === 'claimed') {
-        await ctx.reply(
-          '❌ This transaction has already been used. Please contact support.',
-        );
+        await ctx.reply('❌ This transaction has already been used. Please contact support.');
         return;
       }
 
       if (deposit.status === 'cancelled') {
-        await ctx.reply(
-          '❌ This transaction has been cancelled. Please contact support.',
-        );
+        await ctx.reply('❌ This transaction has been cancelled. Please contact support.');
         return;
       }
 
       // deposit.status === 'pending' — proceed with atomic claim + credit
       const amount = Number(deposit.amount);
 
-      await prisma.$transaction(async (tx) => {
-        // Mark deposit as claimed
-        await tx.pendingDeposit.update({
-          where: { id: deposit.id },
-          data: {
-            status: 'claimed',
-            player_id: player.id,
-            claimed_at: new Date(),
-          },
-        });
-
-        // Credit player's Play_Wallet — deposits go to play wallet
-        const wallet = await tx.wallet.findUniqueOrThrow({
-          where: { player_id_type: { player_id: player.id, type: 'play' } },
-        });
-
-        await tx.wallet.update({
-          where: { id: wallet.id },
-          data: { balance: { increment: amount } },
-        });
-
-        await tx.transaction.create({
-          data: {
-            wallet_id: wallet.id,
-            type: 'deposit',
-            amount,
-            reference_id: txNumber,
-          },
-        });
-
-        // Credit agent commission if player was referred by an active agent
-        const playerRecord = await tx.player.findUnique({
-          where: { id: player.id },
-          select: { agent_id: true },
-        });
-        if (playerRecord?.agent_id) {
-          const agentRecord = await tx.agent.findUnique({
-            where: { id: playerRecord.agent_id },
-            select: { is_active: true, approval_status: true },
+      await prisma.$transaction(
+        async (tx) => {
+          // Mark deposit as claimed
+          await tx.pendingDeposit.update({
+            where: { id: deposit.id },
+            data: {
+              status: 'claimed',
+              player_id: player.id,
+              claimed_at: new Date(),
+            },
           });
-          if (agentRecord?.is_active && agentRecord.approval_status === 'approved') {
-            await AgentService.creditCommission(tx, playerRecord.agent_id, player.id, deposit.id, deposit.amount);
+
+          // Credit player's Play_Wallet — deposits go to play wallet
+          const wallet = await tx.wallet.findUniqueOrThrow({
+            where: { player_id_type: { player_id: player.id, type: 'play' } },
+          });
+
+          await tx.wallet.update({
+            where: { id: wallet.id },
+            data: { balance: { increment: amount } },
+          });
+
+          await tx.transaction.create({
+            data: {
+              wallet_id: wallet.id,
+              type: 'deposit',
+              amount,
+              reference_id: txNumber,
+            },
+          });
+
+          // Credit agent commission if player was referred by an active agent
+          const playerRecord = await tx.player.findUnique({
+            where: { id: player.id },
+            select: { agent_id: true },
+          });
+          if (playerRecord?.agent_id) {
+            const agentRecord = await tx.agent.findUnique({
+              where: { id: playerRecord.agent_id },
+              select: { is_active: true, approval_status: true },
+            });
+            if (agentRecord?.is_active && agentRecord.approval_status === 'approved') {
+              await AgentService.creditCommission(tx, playerRecord.agent_id, player.id, deposit.id, deposit.amount);
+            }
           }
-        }
-      }, { timeout: 15_000 });
+        },
+        { timeout: 15_000 },
+      );
 
       // Fetch updated play wallet balance for the reply
       const updatedWallet = await prisma.wallet.findUnique({
@@ -2134,9 +2205,7 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
       });
       const newBalance = updatedWallet?.balance.toString() ?? '0';
 
-      await ctx.reply(
-        `✅ Deposit successful!\n\nCredited: ETB ${amount}\nPlay Wallet Balance: ETB ${newBalance}`,
-      );
+      await ctx.reply(`✅ Deposit successful!\n\nCredited: ETB ${amount}\nPlay Wallet Balance: ETB ${newBalance}`);
     } catch (err) {
       console.error('[Bot] /txn handler error:', err);
       await ctx.reply(
@@ -2150,9 +2219,7 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
   bot.hears('Instruction 📖', async (ctx) => {
     if (!ctx.from) return;
     if (!(await isRegistered(BigInt(ctx.from.id)))) {
-      await ctx.reply(
-        '⚠️ Please register first to use this feature. Tap Register 📝 to get started.',
-      );
+      await ctx.reply('⚠️ Please register first to use this feature. Tap Register 📝 to get started.');
       return;
     }
     await ctx.reply(INSTRUCTION_TEXT);
@@ -2216,13 +2283,13 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
     try {
       const { EngagementService } = await import('../services/engagement.service.js');
       const board = await EngagementService.getReferralLeaderboard(5);
-      const lines = board.map(r => `${r.rank}. ${r.username} — ${r.referralCount} invited`).join('\n');
+      const lines = board.map((r) => `${r.rank}. ${r.username} — ${r.referralCount} invited`).join('\n');
       await ctx.reply(
         `🔗 <b>Invite & Earn!</b>\n\n` +
-        `📩 Your invite link:\n${link}\n\n` +
-        `👤 You've invited: <b>${myCount}</b> player${myCount === 1 ? '' : 's'}\n` +
-        `💰 Earn <b>5 ETB</b> for every friend who joins!\n\n` +
-        `🏆 <b>Top Inviters</b>\n${lines || '—'}`,
+          `📩 Your invite link:\n${link}\n\n` +
+          `👤 You've invited: <b>${myCount}</b> player${myCount === 1 ? '' : 's'}\n` +
+          `💰 Earn <b>5 ETB</b> for every friend who joins!\n\n` +
+          `🏆 <b>Top Inviters</b>\n${lines || '—'}`,
         { parse_mode: 'HTML' },
       );
     } catch {
@@ -2245,14 +2312,14 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
         return;
       }
       const lines = board
-        .map(r => {
+        .map((r) => {
           const medal = r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : `${r.rank}.`;
           return `${medal} ${r.username} — ${r.referralCount} invited`;
         })
         .join('\n');
       await ctx.reply(
         `🏆 <b>Top Inviters</b>\n\n${lines}\n\n` +
-        `💰 Earn <b>5 ETB</b> for every friend you invite!\nShare your link via <b>Invite 🔗</b>`,
+          `💰 Earn <b>5 ETB</b> for every friend you invite!\nShare your link via <b>Invite 🔗</b>`,
         { parse_mode: 'HTML' },
       );
     } catch (err) {
@@ -2285,14 +2352,14 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
     try {
       const stats = await AgentService.getDashboardStats(linkedAgent.id);
       const dashboardUrl = `${MINI_APP_URL}agent/dashboard`;
-      
+
       await ctx.reply(
         `📊 Agent Dashboard\n\n` +
-        `👥 Total Players: ${stats.totalPlayersInvited}\n` +
-        `💵 Total Commission: ETB ${stats.totalCommission}\n` +
-        `📅 This Week: ETB ${stats.weeklyCommission}\n` +
-        `📅 Today: ETB ${stats.dailyCommission}`,
-        { reply_markup: buildAgentDashboardButton() }
+          `👥 Total Players: ${stats.totalPlayersInvited}\n` +
+          `💵 Total Commission: ETB ${stats.totalCommission}\n` +
+          `📅 This Week: ETB ${stats.weeklyCommission}\n` +
+          `📅 Today: ETB ${stats.dailyCommission}`,
+        { reply_markup: buildAgentDashboardButton() },
       );
     } catch (err) {
       console.error('[Bot] Agent dashboard error:', err);
@@ -2323,14 +2390,16 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
 
     try {
       const stats = await AgentService.getDashboardStats(linkedAgent.id);
-      
+
       if (stats.players.length === 0) {
-        await ctx.reply('👥 You haven\'t invited any players yet.\n\nUse "Agent Invite 🔗" to get your invitation link!');
+        await ctx.reply(
+          '👥 You haven\'t invited any players yet.\n\nUse "Agent Invite 🔗" to get your invitation link!',
+        );
         return;
       }
 
       let playerList = `👥 Your Players (${stats.players.length}):\n\n`;
-      
+
       // Show top 10 players
       const topPlayers = stats.players.slice(0, 10);
       topPlayers.forEach((player, index) => {
@@ -2344,7 +2413,7 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
       }
 
       playerList += `📊 See full details in your dashboard.`;
-      
+
       await ctx.reply(playerList);
     } catch (err) {
       console.error('[Bot] My players error:', err);
@@ -2374,11 +2443,11 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
     }
 
     const playerInvite = `https://t.me/${ctx.me.username}?start=ref_agent_${linkedAgent.id}`;
-    
+
     await ctx.reply(
       `🔗 Your Agent Invitation Link\n\n` +
-      `Share this link to invite new players:\n${playerInvite}\n\n` +
-      `💡 When players register using this link, you'll earn 10% commission on all their deposits!`
+        `Share this link to invite new players:\n${playerInvite}\n\n` +
+        `💡 When players register using this link, you'll earn 10% commission on all their deposits!`,
     );
   });
 
@@ -2405,14 +2474,14 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
 
     try {
       const stats = await AgentService.getDashboardStats(linkedAgent.id);
-      
+
       await ctx.reply(
         `💵 Commission Balance\n\n` +
-        `💰 Current Balance: ETB ${linkedAgent.commission_balance}\n` +
-        `📈 Total Earned: ETB ${stats.totalCommission}\n` +
-        `📅 This Week: ETB ${stats.weeklyCommission}\n` +
-        `📅 Today: ETB ${stats.dailyCommission}\n\n` +
-        `ℹ️ Contact support to withdraw your commission balance.`
+          `💰 Current Balance: ETB ${linkedAgent.commission_balance}\n` +
+          `📈 Total Earned: ETB ${stats.totalCommission}\n` +
+          `📅 This Week: ETB ${stats.weeklyCommission}\n` +
+          `📅 Today: ETB ${stats.dailyCommission}\n\n` +
+          `ℹ️ Contact support to withdraw your commission balance.`,
       );
     } catch (err) {
       console.error('[Bot] Commission balance error:', err);
@@ -2437,27 +2506,24 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
         if (existingAgent.approval_status === 'pending') {
           await ctx.reply(
             `⏳ Your partner application is pending approval.\n\n` +
-            `You will be notified once an admin reviews your request.`
+              `You will be notified once an admin reviews your request.`,
           );
           return;
         }
 
         if (existingAgent.approval_status === 'rejected') {
           await ctx.reply(
-            `❌ Your partner application was rejected.\n\n` +
-            `Please contact support for more information.`
+            `❌ Your partner application was rejected.\n\n` + `Please contact support for more information.`,
           );
           return;
         }
 
         // Approved agent
         const playerInvite = `https://t.me/${ctx.me.username}?start=ref_agent_${existingAgent.id}`;
-        
-        await ctx.reply(
-          `✅ You are already a partner!\n\n` +
-          `Your player invite link:\n${playerInvite}`,
-          { reply_markup: buildAgentDashboardButton() }
-        );
+
+        await ctx.reply(`✅ You are already a partner!\n\n` + `Your player invite link:\n${playerInvite}`, {
+          reply_markup: buildAgentDashboardButton(),
+        });
         return;
       }
 
@@ -2467,12 +2533,14 @@ async function handleWithdrawStart(ctx: import('grammy').Context) {
 
       await ctx.reply(
         `📝 Your partner application has been submitted!\n\n` +
-        `You will be notified once an admin reviews your request.\n\n` +
-        `Thank you for your interest in becoming a partner!`
+          `You will be notified once an admin reviews your request.\n\n` +
+          `Thank you for your interest in becoming a partner!`,
       );
     } catch (err) {
       console.error('[Bot] Be Partner handler error:', err);
-      await ctx.reply('❌ Something went wrong while submitting your partner application. Please try again later or contact support.');
+      await ctx.reply(
+        '❌ Something went wrong while submitting your partner application. Please try again later or contact support.',
+      );
     }
   });
 
@@ -2567,7 +2635,10 @@ export function simulateReferrerAttribution(
 // ─── Error handling for missing BOT_TOKEN ────────────────────────────────────────
 if (!BOT_TOKEN) {
   console.error('[Bot] 🚨 CRITICAL: Bot initialization skipped - BOT_TOKEN is missing!');
-  console.error('[Bot] Available env vars:', Object.keys(process.env).filter(k => k.includes('BOT') || k.includes('TOKEN')));
+  console.error(
+    '[Bot] Available env vars:',
+    Object.keys(process.env).filter((k) => k.includes('BOT') || k.includes('TOKEN')),
+  );
 }
 
 export { bot, MINI_APP_URL };

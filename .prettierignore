@@ -1,0 +1,11 @@
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+**/boy sound/
+backups/
+**/backups/
+*.log
+pnpm-lock.yaml
+apps/mini-app/public/sounds/
+apps/mini-app/public/posters/

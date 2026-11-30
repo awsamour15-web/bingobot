@@ -45,8 +45,8 @@ export interface AgentCommissionWithdrawal {
 export interface AgentDashboardStats {
   totalPlayersInvited: number;
   totalCommission: number;
-  weeklyCommission: number;   // UTC+3 current week Mon–Sun
-  dailyCommission: number;    // UTC+3 today
+  weeklyCommission: number; // UTC+3 current week Mon–Sun
+  dailyCommission: number; // UTC+3 today
   commissionBalance: number;
   players: AgentPlayerRow[];
   withdrawalRequests: AgentCommissionWithdrawal[];
@@ -55,9 +55,9 @@ export interface AgentDashboardStats {
 export interface AgentPlayerRow {
   playerId: string;
   username: string;
-  depositBalance: number;     // play wallet balance
+  depositBalance: number; // play wallet balance
   totalCommissionFromPlayer: number;
-  joinedAt: string;           // ISO date
+  joinedAt: string; // ISO date
 }
 
 // Re-export WebSocket payload types
@@ -86,7 +86,9 @@ let reAuthPromise: Promise<void> | null = null;
 async function deduplicatedReAuth(): Promise<void> {
   if (reAuthPromise) return reAuthPromise;
   const reAuth = await getReAuth();
-  reAuthPromise = reAuth().finally(() => { reAuthPromise = null; });
+  reAuthPromise = reAuth().finally(() => {
+    reAuthPromise = null;
+  });
   return reAuthPromise;
 }
 
@@ -123,7 +125,7 @@ function buildAgentHeaders(hasBody = false): Record<string, string> {
 }
 
 async function sleep(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms));
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function fetchOnce(method: string, path: string, body?: unknown): Promise<Response> {
@@ -131,22 +133,22 @@ async function fetchOnce(method: string, path: string, body?: unknown): Promise<
   const headers = buildHeaders(hasBody);
   // Prevent browser from serving stale cached responses for GET requests
   if (!hasBody) headers['Cache-Control'] = 'no-cache';
-  
+
   console.log(`[API] ${method} ${BASE_URL}${path}`, { headers: Object.keys(headers) });
-  
+
   try {
     const response = await fetch(`${BASE_URL}${path}`, {
       method,
       headers,
       body: hasBody ? JSON.stringify(body) : null,
     });
-    
+
     console.log(`[API] Response:`, {
       status: response.status,
       statusText: response.statusText,
       url: response.url,
     });
-    
+
     return response;
   } catch (error) {
     console.error(`[API] Network error:`, error);
@@ -163,15 +165,10 @@ function shouldReAuthOnNotFound(path: string, errorData: { error?: string; messa
   // Only re-auth when the backend says the player record itself is missing.
   // Other not found cases like missing rounds, cartelas, or history items should
   // surface normally without resetting the session.
-  return normalizedPath.startsWith('/api/players') ||
-    (message.includes('player') && message.includes('not found'));
+  return normalizedPath.startsWith('/api/players') || (message.includes('player') && message.includes('not found'));
 }
 
-export async function apiRequest<T>(
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<T> {
+export async function apiRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
   const maxRetries = 3;
   let lastError: Error | null = null;
 
@@ -185,14 +182,14 @@ export async function apiRequest<T>(
         const delay = Math.min(1000 * Math.pow(2, attempt), 4000); // 1s, 2s, 4s max
         console.log(`[API] 401 on attempt ${attempt + 1}/${maxRetries + 1}, retrying in ${delay}ms...`);
         await sleep(delay);
-        
+
         // Check if auth completed during our wait
         const jwt = getJwt();
         if (jwt) {
           continue; // Retry with the new token
         }
       }
-      
+
       // Final attempt failed or no token available - clear session and reload
       // so RegistrationGate picks up the cleared state and shows the login screen.
       console.error('[API] 401 Unauthorized after retries, clearing session');
@@ -200,11 +197,18 @@ export async function apiRequest<T>(
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && (k.endsWith(':jwt') || k.endsWith(':playerId') || k.endsWith(':phoneVerified') || k.endsWith(':agentJwt') || k.endsWith(':agentId'))) {
+        if (
+          k &&
+          (k.endsWith(':jwt') ||
+            k.endsWith(':playerId') ||
+            k.endsWith(':phoneVerified') ||
+            k.endsWith(':agentJwt') ||
+            k.endsWith(':agentId'))
+        ) {
           keysToRemove.push(k);
         }
       }
-      keysToRemove.forEach(k => localStorage.removeItem(k));
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
       window.location.reload();
       throw new Error('Unauthorized');
     }
@@ -277,11 +281,7 @@ async function fetchOnceAgent(method: string, path: string, body?: unknown): Pro
   });
 }
 
-export async function agentApiRequest<T>(
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<T> {
+export async function agentApiRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetchOnceAgent(method, path, body);
 
   if (response.status === 401) {
@@ -355,8 +355,14 @@ export function getCartelaAvailability(roundId: string): Promise<CartelaAvailabi
   return apiRequest<CartelaAvailability>('GET', `/api/rounds/${roundId}/cartelas`);
 }
 
-export function getCartelaGrid(roundId: string, cartelaNumber: number): Promise<{ cartela_number: number; grid: number[] }> {
-  return apiRequest<{ cartela_number: number; grid: number[] }>('GET', `/api/rounds/${roundId}/cartelas/${cartelaNumber}/grid`);
+export function getCartelaGrid(
+  roundId: string,
+  cartelaNumber: number,
+): Promise<{ cartela_number: number; grid: number[] }> {
+  return apiRequest<{ cartela_number: number; grid: number[] }>(
+    'GET',
+    `/api/rounds/${roundId}/cartelas/${cartelaNumber}/grid`,
+  );
 }
 
 export async function getCartelaGridCached(
@@ -380,13 +386,20 @@ export async function getCartelaGridCached(
   return result;
 }
 
-export async function getMyCartelas(roundId: string): Promise<{ cartelas: Array<{ cartelaNumber: number; cartelaGrid: number[] }> }> {
-  const result = await apiRequest<{ cartelas: Array<{ cartelaNumber: number; cartelaGrid: number[] }> }>('GET', `/api/rounds/${roundId}/my-cartelas`);
+export async function getMyCartelas(
+  roundId: string,
+): Promise<{ cartelas: Array<{ cartelaNumber: number; cartelaGrid: number[] }> }> {
+  const result = await apiRequest<{ cartelas: Array<{ cartelaNumber: number; cartelaGrid: number[] }> }>(
+    'GET',
+    `/api/rounds/${roundId}/my-cartelas`,
+  );
   // Write each cartela grid to IDB with cartelaNumber-only key + timestamp so admin edits
   // are picked up after the TTL expires (see getCartelaGridCached).
   for (const c of result.cartelas) {
     const key = `cartela:${c.cartelaNumber}`;
-    idbPut('cartelas', key, { cartela_number: c.cartelaNumber, grid: c.cartelaGrid, cachedAt: Date.now() }).catch(() => {});
+    idbPut('cartelas', key, { cartela_number: c.cartelaNumber, grid: c.cartelaGrid, cachedAt: Date.now() }).catch(
+      () => {},
+    );
   }
   return result;
 }
@@ -395,12 +408,21 @@ export function joinRound(roundId: string, cartelaNumber: number): Promise<JoinR
   return apiRequest<JoinRoundResponse>('POST', `/api/rounds/${roundId}/join`, { cartelaNumber });
 }
 
-export function joinRoundBatch(roundId: string, cartelaNumbers: number[]): Promise<{ cartelaNumbers: number[]; mainWalletBalance: number; playWalletBalance: number }> {
+export function joinRoundBatch(
+  roundId: string,
+  cartelaNumbers: number[],
+): Promise<{ cartelaNumbers: number[]; mainWalletBalance: number; playWalletBalance: number }> {
   return apiRequest('POST', `/api/rounds/${roundId}/join-batch`, { cartelaNumbers });
 }
 
-export function leaveRound(roundId: string, cartelaNumber: number): Promise<{ ok: boolean; mainWalletBalance: number; playWalletBalance: number }> {
-  return apiRequest<{ ok: boolean; mainWalletBalance: number; playWalletBalance: number }>('DELETE', `/api/rounds/${roundId}/leave/${cartelaNumber}`);
+export function leaveRound(
+  roundId: string,
+  cartelaNumber: number,
+): Promise<{ ok: boolean; mainWalletBalance: number; playWalletBalance: number }> {
+  return apiRequest<{ ok: boolean; mainWalletBalance: number; playWalletBalance: number }>(
+    'DELETE',
+    `/api/rounds/${roundId}/leave/${cartelaNumber}`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -445,7 +467,10 @@ export function getDepositTotal(): Promise<{ total: number }> {
 }
 
 export function getWalletTransactions(page = 1, pageSize = 20): Promise<PaginatedResponse<TransactionListItem>> {
-  return apiRequest<PaginatedResponse<TransactionListItem>>('GET', `/api/wallet/transactions?page=${page}&pageSize=${pageSize}`);
+  return apiRequest<PaginatedResponse<TransactionListItem>>(
+    'GET',
+    `/api/wallet/transactions?page=${page}&pageSize=${pageSize}`,
+  );
 }
 
 export interface DepositAccountOption {
@@ -495,7 +520,10 @@ export interface PendingWithdrawalItem {
   created_at: string;
 }
 
-export function getPendingRequests(): Promise<{ deposits: PendingDepositItem[]; withdrawals: PendingWithdrawalItem[] }> {
+export function getPendingRequests(): Promise<{
+  deposits: PendingDepositItem[];
+  withdrawals: PendingWithdrawalItem[];
+}> {
   return apiRequest('GET', '/api/wallet/pending');
 }
 
@@ -531,7 +559,10 @@ export function getAgentWithdrawals(): Promise<AgentCommissionWithdrawal[]> {
   return agentApiRequest<AgentCommissionWithdrawal[]>('GET', '/api/agent/withdrawals');
 }
 
-export function requestAgentWithdrawal(amount: number, phone: string): Promise<{
+export function requestAgentWithdrawal(
+  amount: number,
+  phone: string,
+): Promise<{
   success: boolean;
   message: string;
   withdrawal: AgentCommissionWithdrawal;
@@ -562,8 +593,6 @@ export interface LeaderboardResponse {
 export function getLeaderboard(): Promise<LeaderboardResponse> {
   return apiRequest<LeaderboardResponse>('GET', '/api/leaderboard');
 }
-
-
 
 // ─── Coupon redemption ────────────────────────────────────────────────────────
 

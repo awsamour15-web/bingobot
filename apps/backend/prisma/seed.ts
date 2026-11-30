@@ -52,8 +52,8 @@ async function seedCartelas(): Promise<void> {
         where: { cartela_number: c.cartela_number },
         update: { grid: c.grid },
         create: c,
-      })
-    )
+      }),
+    ),
   );
 
   console.log(`  ✓ Seeded ${cartelas.length} cartela definitions from cartela.js`);
@@ -86,7 +86,7 @@ async function seedConfig(): Promise<void> {
   for (const row of defaults) {
     await prisma.config.upsert({
       where: { key: row.key },
-      update: {},          // Don't overwrite if already customized
+      update: {}, // Don't overwrite if already customized
       create: row,
     });
   }
@@ -101,7 +101,8 @@ async function seedAdmin(): Promise<void> {
   // A hardcoded default password is a security risk — the generated password is
   // printed once to stdout so it can be noted and then changed via the admin panel.
   const envPassword = process.env['SEED_ADMIN_PASSWORD'];
-  const password = envPassword ?? Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2).toUpperCase() + '!9';
+  const password =
+    envPassword ?? Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2).toUpperCase() + '!9';
   const password_hash = await bcrypt.hash(password, 12);
 
   const existing = await prisma.admin.findUnique({ where: { username: 'amourbingo' } });

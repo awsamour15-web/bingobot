@@ -91,12 +91,17 @@ router.post('/:id/approve', async (req: Request, res: Response): Promise<void> =
   }
 
   if (deposit.status !== 'pending') {
-    res.status(422).json({ error: 'CANNOT_APPROVE', message: `Cannot approve a deposit with status '${deposit.status}'` });
+    res
+      .status(422)
+      .json({ error: 'CANNOT_APPROVE', message: `Cannot approve a deposit with status '${deposit.status}'` });
     return;
   }
 
   if (!deposit.player_id) {
-    res.status(422).json({ error: 'NO_PLAYER', message: 'No player linked to this deposit. Player must submit their receipt first.' });
+    res.status(422).json({
+      error: 'NO_PLAYER',
+      message: 'No player linked to this deposit. Player must submit their receipt first.',
+    });
     return;
   }
 
@@ -107,7 +112,8 @@ router.post('/:id/approve', async (req: Request, res: Response): Promise<void> =
       NOT_FOUND: 'Deposit record not found during claim.',
       CLAIMED: 'This deposit has already been claimed.',
       CANCELLED: 'This deposit has been cancelled.',
-      NOT_IN_TRUTH_STORE: 'No verified SMS receipt exists for this transaction. The payment has not been confirmed by the bank webhook yet.',
+      NOT_IN_TRUTH_STORE:
+        'No verified SMS receipt exists for this transaction. The payment has not been confirmed by the bank webhook yet.',
       FRAUD_AMOUNT: 'The amount in the verified SMS receipt does not match the deposit amount. Possible fraud.',
     };
     // logDepositAttempt already called inside processDepositClaim
@@ -132,7 +138,9 @@ router.post('/:id/cancel', async (req: Request, res: Response): Promise<void> =>
   }
 
   if (deposit.status !== 'pending') {
-    res.status(422).json({ error: 'CANNOT_CANCEL', message: `Cannot cancel a deposit with status '${deposit.status}'` });
+    res
+      .status(422)
+      .json({ error: 'CANNOT_CANCEL', message: `Cannot cancel a deposit with status '${deposit.status}'` });
     return;
   }
 
@@ -155,18 +163,20 @@ router.get('/:id/attempts', async (req: Request, res: Response): Promise<void> =
     include: { player: { select: { username: true } } },
   });
 
-  res.json(attempts.map((a) => ({
-    id:               a.id,
-    player_username:  a.player?.username ?? null,
-    tx_number_parsed: a.tx_number_parsed,
-    outcome:          a.outcome,
-    failure_reason:   a.failure_reason,
-    amount_expected:  a.amount_expected !== null ? Number(a.amount_expected) : null,
-    amount_parsed:    a.amount_parsed   !== null ? Number(a.amount_parsed)   : null,
-    raw_sms:          a.raw_sms,
-    source:           a.source,
-    created_at:       a.created_at.toISOString(),
-  })));
+  res.json(
+    attempts.map((a) => ({
+      id: a.id,
+      player_username: a.player?.username ?? null,
+      tx_number_parsed: a.tx_number_parsed,
+      outcome: a.outcome,
+      failure_reason: a.failure_reason,
+      amount_expected: a.amount_expected !== null ? Number(a.amount_expected) : null,
+      amount_parsed: a.amount_parsed !== null ? Number(a.amount_parsed) : null,
+      raw_sms: a.raw_sms,
+      source: a.source,
+      created_at: a.created_at.toISOString(),
+    })),
+  );
 });
 
 export default router;

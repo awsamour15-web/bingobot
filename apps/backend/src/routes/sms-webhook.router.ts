@@ -43,8 +43,8 @@ function extractAmount(n: string): number | null {
     /(?:amount|amt)[:\s]+ETB\s+([\d,]+(?:\.\d+)?)/i,
     /ETB\s+([\d,]+(?:\.\d+)?)\s+ተቀብለዋል/i,
     /ተቀብለዋል[^።\n]*?([\d,]+(?:\.\d+)?)\s*(?:ETB|ብር)/i,
-    /([\d,]+(?:\.\d+)?)\s*(?:ETB|ብር)\s+ከ/i,               // "250.00 ብር ከ ..."
-    /([\d,]+(?:\.\d+)?)\s*ብር\s+ተቀብለዋል/i,                  // "250.00 ብር ተቀብለዋል"
+    /([\d,]+(?:\.\d+)?)\s*(?:ETB|ብር)\s+ከ/i, // "250.00 ብር ከ ..."
+    /([\d,]+(?:\.\d+)?)\s*ብር\s+ተቀብለዋል/i, // "250.00 ብር ተቀብለዋል"
     /([\d,]+(?:\.\d+)?)\s*ETB[^።\n]*?ተቀብለዋል/i,
     /Telebirr[:\s]+ETB\s+([\d,]+(?:\.\d+)?)/i,
     // CBE pattern: "You have received ETB 1,500.00 from account"
@@ -92,10 +92,10 @@ function extractTxNumber(n: string): string | null {
     /የሂሳብ\s+እንቅስቃሴ\s+ቁጥርዎ\s+([A-Z0-9]{6,20})/i,
     /ቁጥር\s+([A-Z0-9]{6,20})/i,
     // Bank-specific prefixes
-    /\b(FT\d{8,15})\b/i,        // CBE: FT26123456789
+    /\b(FT\d{8,15})\b/i, // CBE: FT26123456789
     /\b(BOA[A-Z0-9]{6,16})\b/i, // BOA: BOA2026XXXXXXX
-    /\b(DB[A-Z0-9]{6,16})\b/i,  // Dashen: DB20260112345
-    /\b(CB[A-Z0-9]{6,16})\b/i,  // CBE Birr: CB20260512345
+    /\b(DB[A-Z0-9]{6,16})\b/i, // Dashen: DB20260112345
+    /\b(CB[A-Z0-9]{6,16})\b/i, // CBE Birr: CB20260512345
     // CBE receipt URL: https://mbreciept.cbe.com.et/v2-XXXXXXXXXXXXXXXXXXXXXXX
     /mbreciept\.cbe\.com\.et\/([A-Za-z0-9_-]{10,40})/i,
     // Telebirr 10-char fallback (must contain a letter)
@@ -156,11 +156,8 @@ export function parseIncomingPaymentSms(sms: string): IncomingPayment | null {
   }
 
   // ── Must be a "received/credited" SMS, not a "sent/debit" notification ─────
-  const isReceived =
-    /received|credited|deposited|ተቀብለዋል/i.test(n);
-  const isSentOnly =
-    !isReceived &&
-    /\b(sent|transferred|debited|withdrawn|paid)\b/i.test(n);
+  const isReceived = /received|credited|deposited|ተቀብለዋል/i.test(n);
+  const isSentOnly = !isReceived && /\b(sent|transferred|debited|withdrawn|paid)\b/i.test(n);
 
   if (isSentOnly) return null;
 
@@ -211,17 +208,15 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
 
   const xHeader = req.headers['x-sms-secret'];
   const xApiKey = req.headers['x-api-key'];
-  const bearerToken = typeof req.headers['authorization'] === 'string'
-    ? req.headers['authorization'].replace(/^Bearer\s+/i, '').trim()
-    : null;
+  const bearerToken =
+    typeof req.headers['authorization'] === 'string'
+      ? req.headers['authorization'].replace(/^Bearer\s+/i, '').trim()
+      : null;
 
   // NOTE: query param ?secret= is intentionally NOT accepted — query params appear
   // in server logs and proxy access logs, which would leak the secret.
   const provided =
-    (typeof xHeader === 'string' && xHeader) ||
-    (typeof xApiKey === 'string' && xApiKey) ||
-    bearerToken ||
-    null;
+    (typeof xHeader === 'string' && xHeader) || (typeof xApiKey === 'string' && xApiKey) || bearerToken || null;
 
   if (provided !== secret) {
     res.status(401).json({ error: 'UNAUTHORIZED' });
@@ -251,9 +246,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     (typeof body['content'] === 'string' ? body['content'] : null);
 
   // httpSMS also gives us the sender phone directly in data.contact
-  const httpsmsContact = typeof httpsmsData?.['contact'] === 'string'
-    ? (httpsmsData['contact'] as string)
-    : null;
+  const httpsmsContact = typeof httpsmsData?.['contact'] === 'string' ? httpsmsData['contact'] : null;
 
   if (!rawSms) {
     res.status(400).json({
@@ -275,7 +268,9 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
   }
 
   const { amount, senderPhone, txNumber, bank } = parsed;
-  console.log(`[SMSWebhook] Parsed — bank: ${bank}, amount: ${amount}, sender: ${senderPhone ?? 'n/a'}, tx: ${txNumber ?? 'n/a'}`);
+  console.log(
+    `[SMSWebhook] Parsed — bank: ${bank}, amount: ${amount}, sender: ${senderPhone ?? 'n/a'}, tx: ${txNumber ?? 'n/a'}`,
+  );
 
   // ─── Truth Store: Persist every valid incoming payment ────────────────────────
   if (txNumber) {
@@ -315,9 +310,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
       where: { phone: { not: null }, is_mock: false, is_suspended: false },
       select: { id: true, username: true, phone: true },
     });
-    matchedPlayer = players.find(
-      (p) => p.phone && phoneMatches(resolvedPhone, p.phone),
-    ) ?? null;
+    matchedPlayer = players.find((p) => p.phone && phoneMatches(resolvedPhone, p.phone)) ?? null;
   }
 
   // For bank transfers without a sender phone, try to match via tx_number directly
@@ -344,9 +337,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
   // ── Find matching pending deposit ──────────────────────────────────────────
   // Try tx_number first (most precise match) — avoids any amount-based ambiguity.
   // Fetch regardless of status so we can detect already-claimed/cancelled duplicates.
-  const txDeposit = txNumber
-    ? await prisma.pendingDeposit.findUnique({ where: { tx_number: txNumber } })
-    : null;
+  const txDeposit = txNumber ? await prisma.pendingDeposit.findUnique({ where: { tx_number: txNumber } }) : null;
 
   if (txDeposit?.status === 'claimed') {
     res.status(409).json({ status: 'failed', reason: 'ALREADY_CLAIMED' });
@@ -363,7 +354,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
   if (pendingDeposit && pendingDeposit.player_id && pendingDeposit.player_id !== matchedPlayer.id) {
     console.warn(
       `[SMSWebhook] tx ${txNumber} belongs to player ${pendingDeposit.player_id}, ` +
-      `but SMS sender is player ${matchedPlayer.id} — rejecting`,
+        `but SMS sender is player ${matchedPlayer.id} — rejecting`,
     );
     res.status(409).json({ status: 'failed', reason: 'TX_BELONGS_TO_ANOTHER_PLAYER' });
     return;
@@ -437,14 +428,16 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
   // No amount threshold here: the webhook fires when Telebirr delivers the SMS,
   // which is the primary confirmation. Admin approval is only a fallback for
   // cases where the webhook never fires (phone unregistered, forwarder down, etc.).
-  const result = await processDepositClaim(
-    matchedPlayer.id,
-    pendingDeposit.tx_number,
-    { rawSms, amountParsed: amount, source: 'bot' },
-  );
+  const result = await processDepositClaim(matchedPlayer.id, pendingDeposit.tx_number, {
+    rawSms,
+    amountParsed: amount,
+    source: 'bot',
+  });
 
   if (result.success) {
-    console.log(`[SMSWebhook] ✅ Credited ${result.amount} ETB (+${result.bonusAmount ?? 0} bonus) to ${matchedPlayer.username}`);
+    console.log(
+      `[SMSWebhook] ✅ Credited ${result.amount} ETB (+${result.bonusAmount ?? 0} bonus) to ${matchedPlayer.username}`,
+    );
     res.json({
       status: 'credited',
       player: matchedPlayer.username,
@@ -483,7 +476,9 @@ async function createUnmatchedPendingDeposit(
         amountParsed: amount,
         source: 'bot',
       });
-      console.log(`[SMSWebhook] Stored unmatched deposit ${txNumber} (${amount} ETB) from ${senderPhone} for admin review`);
+      console.log(
+        `[SMSWebhook] Stored unmatched deposit ${txNumber} (${amount} ETB) from ${senderPhone} for admin review`,
+      );
     }
   } catch (err) {
     console.error('[SMSWebhook] Failed to store unmatched deposit:', err);

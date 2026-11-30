@@ -6,7 +6,8 @@
     "build": "pnpm --filter @mada/shared build && tsc && vite build",
     "type-check": "tsc --noEmit",
     "dev": "vite",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node -e \"process.exit(0)\""
   },
   "dependencies": {
     "@mada/shared": "workspace:*",

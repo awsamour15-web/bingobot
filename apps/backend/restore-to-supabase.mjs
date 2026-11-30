@@ -139,13 +139,6 @@ async function restore() {
     await prisma.$executeRaw`ALTER TABLE cartela_reservations DROP CONSTRAINT IF EXISTS cartela_reservations_player_id_fkey`;
     await prisma.$executeRaw`ALTER TABLE deposit_attempts DROP CONSTRAINT IF EXISTS deposit_attempts_deposit_id_fkey`;
     await prisma.$executeRaw`ALTER TABLE deposit_attempts DROP CONSTRAINT IF EXISTS deposit_attempts_player_id_fkey`;
-    await prisma.$executeRaw`ALTER TABLE crash_bets DROP CONSTRAINT IF EXISTS crash_bets_round_id_fkey`;
-    await prisma.$executeRaw`ALTER TABLE crash_bets DROP CONSTRAINT IF EXISTS crash_bets_player_id_fkey`;
-    await prisma.$executeRaw`ALTER TABLE slot_spins DROP CONSTRAINT IF EXISTS slot_spins_player_id_fkey`;
-    await prisma.$executeRaw`ALTER TABLE keno_bets DROP CONSTRAINT IF EXISTS keno_bets_round_id_fkey`;
-    await prisma.$executeRaw`ALTER TABLE keno_bets DROP CONSTRAINT IF EXISTS keno_bets_player_id_fkey`;
-    await prisma.$executeRaw`ALTER TABLE plinko_bets DROP CONSTRAINT IF EXISTS plinko_bets_player_id_fkey`;
-    await prisma.$executeRaw`ALTER TABLE royal_drop_bets DROP CONSTRAINT IF EXISTS royal_drop_bets_player_id_fkey`;
     await prisma.$executeRaw`ALTER TABLE promotion_bonus_distributions DROP CONSTRAINT IF EXISTS promotion_bonus_distributions_promotion_id_fkey`;
     await prisma.$executeRaw`ALTER TABLE promotion_bonus_distributions DROP CONSTRAINT IF EXISTS promotion_bonus_distributions_player_id_fkey`;
     await prisma.$executeRaw`ALTER TABLE round_bonus_winners DROP CONSTRAINT IF EXISTS round_bonus_winners_round_id_fkey`;
@@ -448,94 +441,7 @@ async function restore() {
     `;
   }, {}, progress);
 
-  // ── 23. Crash rounds
-  await upsertBatch('crashRounds', data.crashRounds, async (batch) => {
-    await prisma.$executeRaw`
-      INSERT INTO crash_rounds (id, status, crash_point, started_at, crashed_at, created_at)
-      SELECT * FROM jsonb_to_recordset(${JSON.stringify(batch)}::jsonb) AS x(
-        id text, status "CrashStatus", crash_point float8,
-        started_at timestamptz, crashed_at timestamptz, created_at timestamptz
-      )
-      ON CONFLICT (id) DO NOTHING
-    `;
-  }, {}, progress);
-
-  // ── 24. Crash bets
-  await upsertBatch('crashBets', data.crashBets, async (batch) => {
-    await prisma.$executeRaw`
-      INSERT INTO crash_bets (id, round_id, player_id, bet_amount, cashout_at, payout, slot, created_at)
-      SELECT * FROM jsonb_to_recordset(${JSON.stringify(batch)}::jsonb) AS x(
-        id text, round_id text, player_id text, bet_amount numeric,
-        cashout_at float8, payout numeric, slot int, created_at timestamptz
-      )
-      ON CONFLICT (id) DO NOTHING
-    `;
-  }, {}, progress);
-
-  // ── 25. Slot spins
-  await upsertBatch('slotSpins', data.slotSpins, async (batch) => {
-    await prisma.$executeRaw`
-      INSERT INTO slot_spins (id, player_id, bet_amount, reels, multiplier_reel, payline_wins,
-        total_win, status, gamble_result, created_at)
-      SELECT * FROM jsonb_to_recordset(${JSON.stringify(batch)}::jsonb) AS x(
-        id text, player_id text, bet_amount numeric, reels jsonb, multiplier_reel int,
-        payline_wins jsonb, total_win numeric, status "SlotSpinStatus",
-        gamble_result jsonb, created_at timestamptz
-      )
-      ON CONFLICT (id) DO NOTHING
-    `;
-  }, {}, progress);
-
-  // ── 26. Keno rounds
-  await upsertBatch('kenoRounds', data.kenoRounds, async (batch) => {
-    await prisma.$executeRaw`
-      INSERT INTO keno_rounds (id, status, drawn_numbers, betting_ends_at, started_at, finished_at, created_at)
-      SELECT * FROM jsonb_to_recordset(${JSON.stringify(batch)}::jsonb) AS x(
-        id text, status "KenoStatus", drawn_numbers int[], betting_ends_at timestamptz,
-        started_at timestamptz, finished_at timestamptz, created_at timestamptz
-      )
-      ON CONFLICT (id) DO NOTHING
-    `;
-  }, {}, progress);
-
-  // ── 27. Keno bets
-  await upsertBatch('kenoBets', data.kenoBets, async (batch) => {
-    await prisma.$executeRaw`
-      INSERT INTO keno_bets (id, round_id, player_id, picked_numbers, bet_amount, matched, payout, created_at)
-      SELECT * FROM jsonb_to_recordset(${JSON.stringify(batch)}::jsonb) AS x(
-        id text, round_id text, player_id text, picked_numbers int[],
-        bet_amount numeric, matched int, payout numeric, created_at timestamptz
-      )
-      ON CONFLICT (id) DO NOTHING
-    `;
-  }, {}, progress);
-
-  // ── 28. Plinko bets
-  await upsertBatch('plinkoBets', data.plinkoBets, async (batch) => {
-    await prisma.$executeRaw`
-      INSERT INTO plinko_bets (id, player_id, bet_amount, rows, risk, path, slot, multiplier, payout, created_at)
-      SELECT * FROM jsonb_to_recordset(${JSON.stringify(batch)}::jsonb) AS x(
-        id text, player_id text, bet_amount numeric, rows int, risk text,
-        path int[], slot int, multiplier float8, payout numeric, created_at timestamptz
-      )
-      ON CONFLICT (id) DO NOTHING
-    `;
-  }, {}, progress);
-
-  // ── 29. Royal drop bets
-  await upsertBatch('royalDropBets', data.royalDropBets, async (batch) => {
-    await prisma.$executeRaw`
-      INSERT INTO royal_drop_bets (id, player_id, bet_amount, cashout_multiplier, payout,
-        bonus_triggered, status, created_at)
-      SELECT * FROM jsonb_to_recordset(${JSON.stringify(batch)}::jsonb) AS x(
-        id text, player_id text, bet_amount numeric, cashout_multiplier float8,
-        payout numeric, bonus_triggered boolean, status text, created_at timestamptz
-      )
-      ON CONFLICT (id) DO NOTHING
-    `;
-  }, {}, progress);
-
-  // ── 30. Cashiers
+  // ── 23. Cashiers
   await upsertBatch('cashiers', data.cashiers, async (batch) => {
     await prisma.$executeRaw`
       INSERT INTO cashiers (id, username, password_hash, display_name, is_active, created_at, updated_at)
@@ -631,13 +537,6 @@ async function restore() {
   await prisma.$executeRaw`ALTER TABLE cartela_reservations ADD CONSTRAINT cartela_reservations_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE ON UPDATE CASCADE`;
   await prisma.$executeRaw`ALTER TABLE deposit_attempts ADD CONSTRAINT deposit_attempts_deposit_id_fkey FOREIGN KEY (deposit_id) REFERENCES pending_deposits(id) ON DELETE SET NULL ON UPDATE CASCADE`;
   await prisma.$executeRaw`ALTER TABLE deposit_attempts ADD CONSTRAINT deposit_attempts_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE SET NULL ON UPDATE CASCADE`;
-  await prisma.$executeRaw`ALTER TABLE crash_bets ADD CONSTRAINT crash_bets_round_id_fkey FOREIGN KEY (round_id) REFERENCES crash_rounds(id) ON DELETE RESTRICT ON UPDATE CASCADE`;
-  await prisma.$executeRaw`ALTER TABLE crash_bets ADD CONSTRAINT crash_bets_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT ON UPDATE CASCADE`;
-  await prisma.$executeRaw`ALTER TABLE slot_spins ADD CONSTRAINT slot_spins_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT ON UPDATE CASCADE`;
-  await prisma.$executeRaw`ALTER TABLE keno_bets ADD CONSTRAINT keno_bets_round_id_fkey FOREIGN KEY (round_id) REFERENCES keno_rounds(id) ON DELETE RESTRICT`;
-  await prisma.$executeRaw`ALTER TABLE keno_bets ADD CONSTRAINT keno_bets_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT`;
-  await prisma.$executeRaw`ALTER TABLE plinko_bets ADD CONSTRAINT plinko_bets_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT ON UPDATE CASCADE`;
-  await prisma.$executeRaw`ALTER TABLE royal_drop_bets ADD CONSTRAINT royal_drop_bets_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE RESTRICT ON UPDATE CASCADE`;
   await prisma.$executeRaw`ALTER TABLE promotion_bonus_distributions ADD CONSTRAINT promotion_bonus_distributions_promotion_id_fkey FOREIGN KEY (promotion_id) REFERENCES promotions(id) ON DELETE CASCADE`;
   await prisma.$executeRaw`ALTER TABLE promotion_bonus_distributions ADD CONSTRAINT promotion_bonus_distributions_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE`;
   await prisma.$executeRaw`ALTER TABLE round_bonus_winners ADD CONSTRAINT round_bonus_winners_round_id_fkey FOREIGN KEY (round_id) REFERENCES game_rounds(id) ON DELETE RESTRICT ON UPDATE CASCADE`;

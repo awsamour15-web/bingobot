@@ -8,9 +8,15 @@ function setupLocalStorage() {
     Object.defineProperty(globalThis, 'localStorage', {
       value: {
         getItem: (key: string) => store[key] ?? null,
-        setItem: (key: string, value: string) => { store[key] = value; },
-        removeItem: (key: string) => { delete store[key]; },
-        clear: () => { Object.keys(store).forEach((k) => delete store[k]); },
+        setItem: (key: string, value: string) => {
+          store[key] = value;
+        },
+        removeItem: (key: string) => {
+          delete store[key];
+        },
+        clear: () => {
+          Object.keys(store).forEach((k) => delete store[k]);
+        },
       },
       writable: true,
       configurable: true,
@@ -47,7 +53,8 @@ describe('apiRequest 404 handling', () => {
   });
 
   it('re-auths only when the backend says the player record is missing', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce({
         ok: false,
         status: 404,

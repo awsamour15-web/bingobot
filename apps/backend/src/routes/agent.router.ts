@@ -84,7 +84,13 @@ router.post('/withdrawals', agentWithdrawRateLimit, async (req: Request, res: Re
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to request withdrawal';
-    const status = message.includes('minimum') || message.includes('Insufficient') || message.includes('suspended') || message.includes('not found') ? 422 : 400;
+    const status =
+      message.includes('minimum') ||
+      message.includes('Insufficient') ||
+      message.includes('suspended') ||
+      message.includes('not found')
+        ? 422
+        : 400;
     res.status(status).json({ error: 'WITHDRAWAL_REQUEST_FAILED', message });
   }
 });

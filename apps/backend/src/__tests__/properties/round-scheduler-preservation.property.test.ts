@@ -163,24 +163,20 @@ const nonEmptyOverdueRoundArb = (stake: number): fc.Arbitrary<GameRoundWithCount
     }));
 
 const existingPendingRoundArb = (stake: number): fc.Arbitrary<GameRoundRow> =>
-  fc
-    .record({ id: fc.uuidV(4), futureMs: fc.integer({ min: 1, max: 120_000 }) })
-    .map(({ id, futureMs }) => ({
-      id,
-      stake,
-      status: 'pending' as RoundStatus,
-      start_time: new Date(Date.now() + futureMs),
-    }));
+  fc.record({ id: fc.uuidV(4), futureMs: fc.integer({ min: 1, max: 120_000 }) }).map(({ id, futureMs }) => ({
+    id,
+    stake,
+    status: 'pending' as RoundStatus,
+    start_time: new Date(Date.now() + futureMs),
+  }));
 
 const activeRoundArb = (stake: number): fc.Arbitrary<GameRoundRow> =>
-  fc
-    .record({ id: fc.uuidV(4), startedMsAgo: fc.integer({ min: 0, max: 300_000 }) })
-    .map(({ id, startedMsAgo }) => ({
-      id,
-      stake,
-      status: 'active' as RoundStatus,
-      start_time: new Date(Date.now() - startedMsAgo),
-    }));
+  fc.record({ id: fc.uuidV(4), startedMsAgo: fc.integer({ min: 0, max: 300_000 }) }).map(({ id, startedMsAgo }) => ({
+    id,
+    stake,
+    status: 'active' as RoundStatus,
+    start_time: new Date(Date.now() - startedMsAgo),
+  }));
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // P1 — Auto-start: pending round with ≥1 player gets started (not voided)

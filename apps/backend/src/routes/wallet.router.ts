@@ -8,7 +8,7 @@ import prisma from '../lib/prisma.js';
 import { jwtAuthMiddleware } from '../middleware/jwt-auth.middleware.js';
 import { getPaymentGateway } from '../services/payment.service.js';
 import { WalletService, InsufficientFundsError } from '../services/wallet.service.js';
-import { getConfigOrDefault } from '../lib/config-cache.js';
+import { getConfigOrDefault, getConfigBool } from '../lib/config-cache.js';
 import { processDepositClaim, validateDepositReceipt } from '../bot/index.js';
 import type { TransactionListItem, PaginatedResponse } from '@mada/shared';
 
@@ -134,31 +134,27 @@ router.get('/transactions', async (req: Request, res: Response): Promise<void> =
 
 // ─── POST /api/wallet/deposit ─────────────────────────────────────────────────
 
-router.post(
-  '/deposit',
-  depositRateLimit,
-  async (req: Request, res: Response): Promise<void> => {
-    const playerId = req.player!.playerId;
-    const { amount } = req.body as { amount?: number };
+router.post('/deposit', depositRateLimit, async (req: Request, res: Response): Promise<void> => {
+  const playerId = req.player!.playerId;
+  const { amount } = req.body as { amount?: number };
 
-    if (typeof amount !== 'number' || amount <= 0) {
-      res.status(400).json({
-        error: 'INVALID_AMOUNT',
-        message: 'amount must be a positive number',
-      });
-      return;
-    }
+  if (typeof amount !== 'number' || amount <= 0) {
+    res.status(400).json({
+      error: 'INVALID_AMOUNT',
+      message: 'amount must be a positive number',
+    });
+    return;
+  }
 
-    try {
-      const gateway = getPaymentGateway();
-      const { checkoutUrl } = await gateway.initiateDeposit(playerId, amount);
-      res.status(200).json({ checkoutUrl });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Payment gateway error';
-      res.status(502).json({ error: 'PAYMENT_GATEWAY_ERROR', message });
-    }
-  },
-);
+  try {
+    const gateway = getPaymentGateway();
+    const { checkoutUrl } = await gateway.initiateDeposit(playerId, amount);
+    res.status(200).json({ checkoutUrl });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Payment gateway error';
+    res.status(502).json({ error: 'PAYMENT_GATEWAY_ERROR', message });
+  }
+});
 
 router.get('/deposit/accounts', async (_req: Request, res: Response): Promise<void> => {
   const accounts = await prisma.depositAccount.findMany({
@@ -207,9 +203,7 @@ router.post('/deposit/manual', async (req: Request, res: Response): Promise<void
     orderBy: { created_at: 'desc' },
   });
 
-  const selectedAccount = accounts.length > 0
-    ? accounts[Math.floor(Math.random() * accounts.length)]
-    : null;
+  const selectedAccount = accounts.length > 0 ? accounts[Math.floor(Math.random() * accounts.length)] : null;
 
   const validation = validateDepositReceipt({
     receipt,
@@ -220,8 +214,10 @@ router.post('/deposit/manual', async (req: Request, res: Response): Promise<void
 
   if (!validation.ok) {
     const messageMap = {
-      NO_RECEIPT: 'We could not read a valid transaction receipt from your message. Please paste the full SMS from Telebirr or CBE Birr.',
-      PHONE_MISMATCH: 'The receipt does not match the configured deposit account. Please paste the correct transfer SMS.',
+      NO_RECEIPT:
+        'We could not read a valid transaction receipt from your message. Please paste the full SMS from Telebirr or CBE Birr.',
+      PHONE_MISMATCH:
+        'The receipt does not match the configured deposit account. Please paste the correct transfer SMS.',
       NAME_MISMATCH: 'The receiver name does not match the configured account. Please paste the correct transfer SMS.',
       AMOUNT_MISMATCH: `The receipt amount does not match your entered amount (${amount} ETB).`,
     } as const;
@@ -532,7 +528,7 @@ router.post('/redeem-coupon', couponRateLimit, async (req: Request, res: Respons
   try {
     const setting = await prisma.systemSetting.findUnique({ where: { key: 'active_coupons' } });
     if (setting?.value) {
-      coupons = JSON.parse(setting.value as string) as typeof coupons;
+      coupons = JSON.parse(setting.value) as typeof coupons;
     }
   } catch {
     // ignore parse errors — no coupons available
@@ -686,21 +682,26 @@ router.get('/available-coupons', async (req: Request, res: Response): Promise<vo
   try {
     const playerId = req.player!.playerId;
     const setting = await prisma.systemSetting.findUnique({ where: { key: 'active_coupons' } });
-    if (!setting?.value) { res.json([]); return; }
+    if (!setting?.value) {
+      res.json([]);
+      return;
+    }
 
     type CouponDef = { code: string; amount: number; wallet: string; maxUses: number | null; description: string };
-    const coupons: CouponDef[] = JSON.parse(setting.value as string);
+    const coupons: CouponDef[] = JSON.parse(setting.value);
 
     // Get player's wallets to check personal redemption history
     const wallets = await prisma.wallet.findMany({ where: { player_id: playerId }, select: { id: true } });
-    const walletIds = wallets.map(w => w.id);
+    const walletIds = wallets.map((w) => w.id);
 
     const results = await Promise.all(
       coupons.map(async (c) => {
         // Check if this player already redeemed it
-        const alreadyUsed = walletIds.length > 0 && await prisma.transaction.count({
-          where: { wallet_id: { in: walletIds }, type: TxType.bonus, note: { contains: `COUPON:${c.code}` } },
-        }) > 0;
+        const alreadyUsed =
+          walletIds.length > 0 &&
+          (await prisma.transaction.count({
+            where: { wallet_id: { in: walletIds }, type: TxType.bonus, note: { contains: `COUPON:${c.code}` } },
+          })) > 0;
         if (alreadyUsed) return null;
 
         if (c.maxUses === null) return { ...c, usedCount: 0, exhausted: false };
@@ -760,19 +761,25 @@ router.get('/daily-spin/status', async (req: Request, res: Response): Promise<vo
   const playerId = req.player!.playerId;
   const today = getTodayUtc3();
 
+  const spinEnabled = await getConfigBool('spin_enabled', true);
   const setting = await prisma.systemSetting.findUnique({ where: { key: 'daily_spin_claims' } });
 
   let claims: Record<string, string> = {};
-  try { claims = setting?.value ? JSON.parse(setting.value) : {}; } catch { /* empty */ }
+  try {
+    claims = setting?.value ? JSON.parse(setting.value) : {};
+  } catch {
+    /* empty */
+  }
 
   // Return the prize table so the frontend can display all possible prizes on the wheel
-  const canSpin = claims[playerId] !== today;
+  const canSpin = spinEnabled && claims[playerId] !== today;
   res.json({
     canSpin,
+    spinEnabled,
     lastSpinDate: claims[playerId] ?? null,
     // Dummy prize for status — actual prize is decided at claim time
     prize: { label: '?', amount: 0 },
-    prizeTable: SPIN_PRIZE_TABLE.map(p => ({ amount: p.amount, weight: p.weight })),
+    prizeTable: SPIN_PRIZE_TABLE.map((p) => ({ amount: p.amount, weight: p.weight })),
   });
 });
 
@@ -781,10 +788,20 @@ router.post('/daily-spin/claim', async (req: Request, res: Response): Promise<vo
   const playerId = req.player!.playerId;
   const today = getTodayUtc3();
 
+  const spinEnabled = await getConfigBool('spin_enabled', true);
+  if (!spinEnabled) {
+    res.status(403).json({ error: 'FEATURE_DISABLED', message: 'Daily spin is disabled by the admin.' });
+    return;
+  }
+
   const setting = await prisma.systemSetting.findUnique({ where: { key: 'daily_spin_claims' } });
 
   let claims: Record<string, string> = {};
-  try { claims = setting?.value ? JSON.parse(setting.value) : {}; } catch { /* empty */ }
+  try {
+    claims = setting?.value ? JSON.parse(setting.value) : {};
+  } catch {
+    /* empty */
+  }
 
   if (claims[playerId] === today) {
     res.status(409).json({ error: 'ALREADY_CLAIMED', message: 'You already spun today. Come back tomorrow!' });
@@ -817,7 +834,7 @@ router.post('/daily-spin/claim', async (req: Request, res: Response): Promise<vo
   }
 
   await prisma.systemSetting.upsert({
-    where:  { key: 'daily_spin_claims' },
+    where: { key: 'daily_spin_claims' },
     update: { value: JSON.stringify(claims) },
     create: { key: 'daily_spin_claims', value: JSON.stringify(claims) },
   });

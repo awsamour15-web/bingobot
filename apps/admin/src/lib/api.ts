@@ -32,12 +32,7 @@ function buildAdminHeaders(hasBody = false): Record<string, string> {
   return headers;
 }
 
-export async function adminApiRequest<T>(
-  method: string,
-  path: string,
-  body?: unknown,
-  _retries = 3,
-): Promise<T> {
+export async function adminApiRequest<T>(method: string, path: string, body?: unknown, _retries = 3): Promise<T> {
   const hasBody = body !== undefined;
 
   for (let attempt = 0; attempt < _retries; attempt++) {
@@ -131,15 +126,17 @@ export function creditPlayer(id: string, body: AdminCreditRequest): Promise<void
   return adminApiRequest<void>('POST', `/api/admin/players/${id}/credit`, body);
 }
 
+export function deleteAllPlayers(mock?: boolean): Promise<{ success: boolean; deleted: number }> {
+  const params = mock ? '?mock=true' : '';
+  return adminApiRequest<{ success: boolean; deleted: number }>('DELETE', `/api/admin/players${params}`);
+}
+
 // ---------------------------------------------------------------------------
 // Rounds
 // ---------------------------------------------------------------------------
 
 export function getAdminRounds(page = 1): Promise<PaginatedResponse<AdminRound>> {
-  return adminApiRequest<PaginatedResponse<AdminRound>>(
-    'GET',
-    `/api/admin/rounds?page=${page}`,
-  );
+  return adminApiRequest<PaginatedResponse<AdminRound>>('GET', `/api/admin/rounds?page=${page}`);
 }
 
 export function createRound(body: CreateRoundRequest): Promise<AdminRound> {
@@ -164,7 +161,9 @@ export function getWithdrawals(): Promise<WithdrawalRequest[]> {
 }
 
 export function approveWithdrawal(id: string, txNumber: string): Promise<{ success: boolean; tx_number: string }> {
-  return adminApiRequest<{ success: boolean; tx_number: string }>('POST', `/api/admin/withdrawals/${id}/approve`, { tx_number: txNumber });
+  return adminApiRequest<{ success: boolean; tx_number: string }>('POST', `/api/admin/withdrawals/${id}/approve`, {
+    tx_number: txNumber,
+  });
 }
 
 export function rejectWithdrawal(id: string): Promise<{ success: boolean }> {
@@ -238,7 +237,10 @@ export function createDepositAccount(phone: string, name: string, bank: string):
   return adminApiRequest('POST', '/api/admin/deposit-accounts', { phone, name, bank });
 }
 
-export function updateDepositAccount(id: string, data: Partial<{ phone: string; name: string; bank: string; is_active: boolean }>): Promise<DepositAccount> {
+export function updateDepositAccount(
+  id: string,
+  data: Partial<{ phone: string; name: string; bank: string; is_active: boolean }>,
+): Promise<DepositAccount> {
   return adminApiRequest('PATCH', `/api/admin/deposit-accounts/${id}`, data);
 }
 
@@ -334,14 +336,8 @@ export interface DeleteTransactionResult {
   reversal: 'debited' | 'credited' | 'none';
 }
 
-export function deletePlayerTransaction(
-  playerId: string,
-  txId: string,
-): Promise<DeleteTransactionResult> {
-  return adminApiRequest<DeleteTransactionResult>(
-    'DELETE',
-    `/api/admin/players/${playerId}/transactions/${txId}`,
-  );
+export function deletePlayerTransaction(playerId: string, txId: string): Promise<DeleteTransactionResult> {
+  return adminApiRequest<DeleteTransactionResult>('DELETE', `/api/admin/players/${playerId}/transactions/${txId}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -444,8 +440,15 @@ export function getPendingAgentWithdrawals(): Promise<{ withdrawals: AgentWithdr
   return adminApiRequest<{ withdrawals: AgentWithdrawalRequest[] }>('GET', '/api/admin/agents/withdrawals');
 }
 
-export function approveAgentCommissionWithdrawal(id: string, txNumber: string): Promise<{ success: boolean; withdrawal: AgentWithdrawalRequest }> {
-  return adminApiRequest<{ success: boolean; withdrawal: AgentWithdrawalRequest }>('POST', `/api/admin/agents/withdrawals/${id}/approve`, { txNumber });
+export function approveAgentCommissionWithdrawal(
+  id: string,
+  txNumber: string,
+): Promise<{ success: boolean; withdrawal: AgentWithdrawalRequest }> {
+  return adminApiRequest<{ success: boolean; withdrawal: AgentWithdrawalRequest }>(
+    'POST',
+    `/api/admin/agents/withdrawals/${id}/approve`,
+    { txNumber },
+  );
 }
 
 export function rejectAgentCommissionWithdrawal(id: string): Promise<{ success: boolean }> {
@@ -469,11 +472,18 @@ export function listBroadcastTargets(): Promise<BroadcastTarget[]> {
   return adminApiRequest('GET', '/api/admin/broadcast-targets');
 }
 
-export function createBroadcastTarget(data: { name: string; type: 'channel' | 'bot_broadcast'; channel_id?: string }): Promise<BroadcastTarget> {
+export function createBroadcastTarget(data: {
+  name: string;
+  type: 'channel' | 'bot_broadcast';
+  channel_id?: string;
+}): Promise<BroadcastTarget> {
   return adminApiRequest('POST', '/api/admin/broadcast-targets', data);
 }
 
-export function updateBroadcastTarget(id: string, data: Partial<{ name: string; channel_id: string; is_active: boolean }>): Promise<BroadcastTarget> {
+export function updateBroadcastTarget(
+  id: string,
+  data: Partial<{ name: string; channel_id: string; is_active: boolean }>,
+): Promise<BroadcastTarget> {
   return adminApiRequest('PATCH', `/api/admin/broadcast-targets/${id}`, data);
 }
 
@@ -556,15 +566,18 @@ export function createPromotion(data: {
   return adminApiRequest('POST', '/api/admin/promotions', data);
 }
 
-export function updatePromotion(id: string, data: Partial<{
-  title: string;
-  text_content: string;
-  media_file_id: string;
-  caption: string;
-  bonus_amount: number;
-  bonus_wallet: 'main' | 'play';
-  bonus_criteria: BonusCriteria;
-}>): Promise<Promotion> {
+export function updatePromotion(
+  id: string,
+  data: Partial<{
+    title: string;
+    text_content: string;
+    media_file_id: string;
+    caption: string;
+    bonus_amount: number;
+    bonus_wallet: 'main' | 'play';
+    bonus_criteria: BonusCriteria;
+  }>,
+): Promise<Promotion> {
   return adminApiRequest('PATCH', `/api/admin/promotions/${id}`, data);
 }
 
@@ -576,7 +589,10 @@ export function duplicatePromotion(id: string): Promise<Promotion> {
   return adminApiRequest('POST', `/api/admin/promotions/${id}/duplicate`);
 }
 
-export function sendPromotionNow(id: string, targets: BroadcastTarget[]): Promise<{ sent?: number; failed?: number; status?: string; message?: string }> {
+export function sendPromotionNow(
+  id: string,
+  targets: BroadcastTarget[],
+): Promise<{ sent?: number; failed?: number; status?: string; message?: string }> {
   return adminApiRequest('POST', `/api/admin/promotions/${id}/send-now`, { targets });
 }
 
@@ -596,12 +612,15 @@ export function listSchedules(promotionId: string): Promise<PromotionSchedule[]>
   return adminApiRequest('GET', `/api/admin/promotions/${promotionId}/schedules`);
 }
 
-export function createSchedule(promotionId: string, data: {
-  channel_ids: string[];
-  frequency: PromotionScheduleFrequency;
-  send_at: string;
-  interval_minutes?: number;
-}): Promise<PromotionSchedule> {
+export function createSchedule(
+  promotionId: string,
+  data: {
+    channel_ids: string[];
+    frequency: PromotionScheduleFrequency;
+    send_at: string;
+    interval_minutes?: number;
+  },
+): Promise<PromotionSchedule> {
   return adminApiRequest('POST', `/api/admin/promotions/${promotionId}/schedules`, data);
 }
 
@@ -702,8 +721,15 @@ export async function triggerBackup(): Promise<Blob> {
   const res = await fetch(`${BASE_URL}/api/admin/backup`, {
     headers: jwt ? { Authorization: `Bearer ${jwt}` } : {},
   });
-  if (res.status === 401) { localStorage.clear(); window.location.href = '/login'; throw new Error('Unauthorized'); }
-  if (!res.ok) { const e = await res.json().catch(() => ({ message: res.statusText })); throw new Error((e as { message?: string }).message ?? 'Backup failed'); }
+  if (res.status === 401) {
+    localStorage.clear();
+    window.location.href = '/login';
+    throw new Error('Unauthorized');
+  }
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({ message: res.statusText }));
+    throw new Error((e as { message?: string }).message ?? 'Backup failed');
+  }
   return res.blob();
 }
 
@@ -711,7 +737,9 @@ export function deletePromotion(id: string): Promise<{ success: boolean }> {
   return adminApiRequest('DELETE', `/api/admin/promotions/${id}`);
 }
 
-export async function uploadPromotionMedia(file: File): Promise<{ file_id: string; content_type: 'image' | 'video' | 'gif' }> {
+export async function uploadPromotionMedia(
+  file: File,
+): Promise<{ file_id: string; content_type: 'image' | 'video' | 'gif' }> {
   const jwt = getAdminJwt();
   const formData = new FormData();
   formData.append('file', file);
@@ -784,11 +812,17 @@ export interface MockJoinResult {
   errors: Array<{ playerId: string; error: string }>;
 }
 
-export function seedMockPlayers(): Promise<{ message: string; players: Array<{ id: string; username: string; created: boolean }> }> {
+export function seedMockPlayers(): Promise<{
+  message: string;
+  players: Array<{ id: string; username: string; created: boolean }>;
+}> {
   return adminApiRequest('POST', '/api/admin/mock-players/seed');
 }
 
-export function createMockPlayers(count: number, usernames?: string[]): Promise<{ message: string; players: Array<{ id: string; username: string; created: boolean }> }> {
+export function createMockPlayers(
+  count: number,
+  usernames?: string[],
+): Promise<{ message: string; players: Array<{ id: string; username: string; created: boolean }> }> {
   return adminApiRequest('POST', '/api/admin/mock-players/create', { count, usernames });
 }
 
@@ -796,11 +830,19 @@ export function getMockPlayers(): Promise<MockPlayer[]> {
   return adminApiRequest<MockPlayer[]>('GET', '/api/admin/mock-players');
 }
 
-export function creditMockPlayer(id: string, amount: number, walletType: 'main' | 'play'): Promise<{ success: boolean }> {
+export function creditMockPlayer(
+  id: string,
+  amount: number,
+  walletType: 'main' | 'play',
+): Promise<{ success: boolean }> {
   return adminApiRequest('POST', `/api/admin/mock-players/${id}/credit`, { amount, walletType });
 }
 
-export function joinRoundWithMockPlayers(roundId: string, playerIds: string[], balance: number): Promise<MockJoinResult> {
+export function joinRoundWithMockPlayers(
+  roundId: string,
+  playerIds: string[],
+  balance: number,
+): Promise<MockJoinResult> {
   return adminApiRequest('POST', '/api/admin/mock-players/join-round', { roundId, playerIds, balance });
 }
 
@@ -927,7 +969,12 @@ export function listCouponSchedules(): Promise<CouponScheduleEntry[]> {
   return adminApiRequest('GET', '/api/admin/coupons/schedules');
 }
 
-export function createCouponSchedule(data: { coupon_code: string; target_ids: string[]; send_at: string; auto_activate?: boolean }): Promise<CouponScheduleEntry> {
+export function createCouponSchedule(data: {
+  coupon_code: string;
+  target_ids: string[];
+  send_at: string;
+  auto_activate?: boolean;
+}): Promise<CouponScheduleEntry> {
   return adminApiRequest('POST', '/api/admin/coupons/schedules', data);
 }
 
@@ -952,58 +999,67 @@ export function setJackpotStakes(stakes: number[]): Promise<{ stakes: number[] }
 // ---------------------------------------------------------------------------
 
 export interface AsTechSession {
-  id:         string;
-  playerId:   string;
-  username:   string;
-  sessionId:  string;
-  gameId:     string;
-  gameTitle:  string;
-  currency:   string;
+  id: string;
+  playerId: string;
+  username: string;
+  sessionId: string;
+  gameId: string;
+  gameTitle: string;
+  currency: string;
   embeddable: boolean;
-  status:     string;
-  createdAt:  string;
-  closedAt:   string | null;
+  status: string;
+  createdAt: string;
+  closedAt: string | null;
 }
 
 export interface AsTechTransaction {
-  id:             string;
-  transactionId:  string;
-  playerId:       string;
-  username:       string;
-  cmd:            string;
-  bet:            number;
-  win:            number;
-  balanceBefore:  number;
-  balanceAfter:   number;
-  gameId:         string | null;
-  roundId:        string | null;
-  createdAt:      string;
+  id: string;
+  transactionId: string;
+  playerId: string;
+  username: string;
+  cmd: string;
+  bet: number;
+  win: number;
+  balanceBefore: number;
+  balanceAfter: number;
+  gameId: string | null;
+  roundId: string | null;
+  createdAt: string;
 }
 
 export interface AsTechStats {
-  period:       string;
-  totalBet:     number;
-  totalWin:     number;
-  ggr:          number;
+  period: string;
+  totalBet: number;
+  totalWin: number;
+  ggr: number;
   roundsPlayed: number;
-  sessions:     number;
-  players:      number;
+  sessions: number;
+  players: number;
 }
 
-export function getAsTechSessions(params?: { status?: string; limit?: number; offset?: number }): Promise<AsTechSession[]> {
+export function getAsTechSessions(params?: {
+  status?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<AsTechSession[]> {
   const qs = new URLSearchParams();
   if (params?.status) qs.set('status', params.status);
-  if (params?.limit  !== undefined) qs.set('limit',  String(params.limit));
+  if (params?.limit !== undefined) qs.set('limit', String(params.limit));
   if (params?.offset !== undefined) qs.set('offset', String(params.offset));
   const query = qs.toString() ? `?${qs}` : '';
   return adminApiRequest<AsTechSession[]>('GET', `/api/admin/astech/sessions${query}`);
 }
 
-export function getAsTechTransactions(params?: { playerId?: string; cmd?: string; limit?: number; offset?: number }): Promise<AsTechTransaction[]> {
+export function getAsTechTransactions(params?: {
+  playerId?: string;
+  cmd?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<AsTechTransaction[]> {
   const qs = new URLSearchParams();
   if (params?.playerId) qs.set('playerId', params.playerId);
-  if (params?.cmd)      qs.set('cmd', params.cmd);
-  if (params?.limit  !== undefined) qs.set('limit',  String(params.limit));
+  if (params?.cmd) qs.set('cmd', params.cmd);
+  if (params?.limit !== undefined) qs.set('limit', String(params.limit));
   if (params?.offset !== undefined) qs.set('offset', String(params.offset));
   const query = qs.toString() ? `?${qs}` : '';
   return adminApiRequest<AsTechTransaction[]>('GET', `/api/admin/astech/transactions${query}`);

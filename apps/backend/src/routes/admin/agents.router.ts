@@ -85,7 +85,7 @@ router.post('/withdrawals/:id/reject', async (req: Request, res: Response): Prom
 // Protected by adminAuthMiddleware (applied in index.ts)
 router.get('/:id', async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
-  
+
   if (!id || typeof id !== 'string') {
     res.status(400).json({ error: 'BAD_REQUEST', message: 'Agent ID is required' });
     return;
@@ -108,7 +108,7 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
 // Protected by adminAuthMiddleware (applied in index.ts)
 router.post('/', async (req: Request, res: Response): Promise<void> => {
   const { telegramUsername } = req.body as { telegramUsername?: string };
-  
+
   if (!telegramUsername || typeof telegramUsername !== 'string') {
     res.status(400).json({ error: 'BAD_REQUEST', message: 'telegramUsername is required' });
     return;
@@ -118,16 +118,16 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
   const botUsername = process.env['BOT_USERNAME'];
   if (!botUsername) {
     console.error('[Admin Agents] BOT_USERNAME not configured - cannot create agent');
-    res.status(500).json({ 
-      error: 'CONFIGURATION_ERROR', 
-      message: 'BOT_USERNAME is not configured. Please set it in your .env file.' 
+    res.status(500).json({
+      error: 'CONFIGURATION_ERROR',
+      message: 'BOT_USERNAME is not configured. Please set it in your .env file.',
     });
     return;
   }
 
   try {
     const agent = await AgentService.createAgent(telegramUsername);
-    
+
     res.status(201).json({
       agent: {
         id: agent.id,
@@ -147,7 +147,7 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
 // Protected by adminAuthMiddleware (applied in index.ts)
 router.patch('/:id/suspend', async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
-  
+
   if (!id || typeof id !== 'string') {
     res.status(400).json({ error: 'BAD_REQUEST', message: 'Agent ID is required' });
     return;
@@ -170,7 +170,7 @@ router.patch('/:id/suspend', async (req: Request, res: Response): Promise<void> 
 // Protected by adminAuthMiddleware (applied in index.ts)
 router.patch('/:id/restore', async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
-  
+
   if (!id || typeof id !== 'string') {
     res.status(400).json({ error: 'BAD_REQUEST', message: 'Agent ID is required' });
     return;
@@ -193,7 +193,7 @@ router.patch('/:id/restore', async (req: Request, res: Response): Promise<void> 
 // Protected by adminAuthMiddleware (applied in index.ts)
 router.post('/:id/approve', async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
-  
+
   if (!id || typeof id !== 'string') {
     res.status(400).json({ error: 'BAD_REQUEST', message: 'Agent ID is required' });
     return;
@@ -202,13 +202,13 @@ router.post('/:id/approve', async (req: Request, res: Response): Promise<void> =
   try {
     const adminId = req.admin?.adminId || 'system';
     const agent = await AgentService.approveAgent(id, adminId);
-    res.status(200).json({ 
+    res.status(200).json({
       ok: true,
       agent: {
         id: agent.id,
         approvalStatus: agent.approval_status,
         approvedAt: agent.approved_at?.toISOString(),
-      }
+      },
     });
   } catch (err) {
     if (err && typeof err === 'object' && 'code' in err && err.code === 'P2025') {
@@ -223,7 +223,7 @@ router.post('/:id/approve', async (req: Request, res: Response): Promise<void> =
 // Protected by adminAuthMiddleware (applied in index.ts)
 router.post('/:id/reject', async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
-  
+
   if (!id || typeof id !== 'string') {
     res.status(400).json({ error: 'BAD_REQUEST', message: 'Agent ID is required' });
     return;
@@ -232,12 +232,12 @@ router.post('/:id/reject', async (req: Request, res: Response): Promise<void> =>
   try {
     const adminId = req.admin?.adminId || 'system';
     const agent = await AgentService.rejectAgent(id, adminId);
-    res.status(200).json({ 
+    res.status(200).json({
       ok: true,
       agent: {
         id: agent.id,
         approvalStatus: agent.approval_status,
-      }
+      },
     });
   } catch (err) {
     if (err && typeof err === 'object' && 'code' in err && err.code === 'P2025') {

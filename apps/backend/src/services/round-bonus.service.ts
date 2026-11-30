@@ -5,6 +5,7 @@
 import { TxType } from '@mada/shared';
 import prisma from '../lib/prisma.js';
 import { Prisma } from '@prisma/client';
+import { getConfigBool } from '../lib/config-cache.js';
 
 type OnRoundBonusCb = (
   roundId: string,
@@ -25,6 +26,9 @@ export const RoundBonusService = {
    * @param roundId  The completed round ID
    */
   async awardRoundBonus(roundId: string): Promise<void> {
+    // Feature flag (admin-controlled): stop awarding when cartela bonus is disabled
+    if (!(await getConfigBool('cartela_bonus_enabled', true))) return;
+
     // Guard: skip if bonus already awarded for this round
     const existing = await prisma.roundBonusWinner.findUnique({
       where: { round_id: roundId },

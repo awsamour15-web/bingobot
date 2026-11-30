@@ -49,8 +49,8 @@ const promotionIdArb = fc.uuid();
  * Generates an array of valid Telegram channel IDs (large negative integers as strings).
  */
 const channelIdsArb = fc.array(
-  fc.integer({ min: -9999999999, max: -1000000000 }).map(id => String(id)),
-  { minLength: 1, maxLength: 10 }
+  fc.integer({ min: -9999999999, max: -1000000000 }).map((id) => String(id)),
+  { minLength: 1, maxLength: 10 },
 );
 
 /**
@@ -64,7 +64,7 @@ const frequencyArb = fc.constantFrom<PromotionScheduleFrequency>('once', 'daily'
  */
 const sendAtArb = fc.date({
   min: new Date(),
-  max: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
+  max: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
 });
 
 /**
@@ -87,7 +87,7 @@ describe('Property 2: next_run_at is always ≥ send_at when schedule is created
         // The key property: next_run_at must be >= send_at
         expect(schedule.next_run_at.getTime()).toBeGreaterThanOrEqual(schedule.send_at.getTime());
       }),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 
@@ -99,7 +99,7 @@ describe('Property 2: next_run_at is always ≥ send_at when schedule is created
         // At creation time, next_run_at should be exactly equal to send_at
         expect(schedule.next_run_at.getTime()).toBe(schedule.send_at.getTime());
       }),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 
@@ -119,9 +119,9 @@ describe('Property 2: next_run_at is always ≥ send_at when schedule is created
 
           // Regardless of frequency, next_run_at >= send_at must hold
           expect(schedule.next_run_at.getTime()).toBeGreaterThanOrEqual(schedule.send_at.getTime());
-        }
+        },
       ),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 
@@ -135,7 +135,7 @@ describe('Property 2: next_run_at is always ≥ send_at when schedule is created
         expect(schedule1.next_run_at.getTime()).toBe(schedule2.next_run_at.getTime());
         expect(schedule1.send_at.getTime()).toBe(schedule2.send_at.getTime());
       }),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 
@@ -148,7 +148,7 @@ describe('Property 2: next_run_at is always ≥ send_at when schedule is created
         // next_run_at should preserve the exact millisecond precision
         expect(schedule.next_run_at.getTime()).toBe(originalTimestamp);
       }),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 
@@ -161,7 +161,7 @@ describe('Property 2: next_run_at is always ≥ send_at when schedule is created
         // Generate dates from 1 year ago to now
         fc.date({
           min: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000),
-          max: new Date()
+          max: new Date(),
         }),
         (promotionId, channel_ids, frequency, send_at) => {
           const schedule = computeSchedule(promotionId, {
@@ -172,9 +172,9 @@ describe('Property 2: next_run_at is always ≥ send_at when schedule is created
 
           // Even for past dates, next_run_at >= send_at must hold
           expect(schedule.next_run_at.getTime()).toBeGreaterThanOrEqual(schedule.send_at.getTime());
-        }
+        },
       ),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 
@@ -187,7 +187,7 @@ describe('Property 2: next_run_at is always ≥ send_at when schedule is created
         // Generate dates from now to 10 years in the future
         fc.date({
           min: new Date(),
-          max: new Date(Date.now() + 10 * 365 * 24 * 60 * 60 * 1000)
+          max: new Date(Date.now() + 10 * 365 * 24 * 60 * 60 * 1000),
         }),
         (promotionId, channel_ids, frequency, send_at) => {
           const schedule = computeSchedule(promotionId, {
@@ -198,9 +198,9 @@ describe('Property 2: next_run_at is always ≥ send_at when schedule is created
 
           // Property must hold even for dates far in the future
           expect(schedule.next_run_at.getTime()).toBeGreaterThanOrEqual(schedule.send_at.getTime());
-        }
+        },
       ),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 });

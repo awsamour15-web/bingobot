@@ -30,8 +30,7 @@ async function backupNeon() {
     cartelaDefinitions, calledNumbers, admins, cfg, pendingDeposits, depositAttempts,
     agents, agentCommissions, agentCommissionWithdrawals, cartelaReservations,
     pendingWithdrawals, depositAccounts, broadcastTargets, promotions,
-    promotionSchedules, promotionLogs, promotionBonusDistributions,
-    crashRounds, crashBets, slotSpins, kenoRounds, kenoBets] = await Promise.all([
+    promotionSchedules, promotionLogs, promotionBonusDistributions] = await Promise.all([
     prisma.player.findMany(),
     prisma.wallet.findMany(),
     prisma.transaction.findMany(),
@@ -55,11 +54,6 @@ async function backupNeon() {
     prisma.promotionSchedule.findMany(),
     prisma.promotionLog.findMany(),
     prisma.promotionBonusDistribution.findMany(),
-    prisma.crashRound.findMany(),
-    prisma.crashBet.findMany(),
-    prisma.slotSpin.findMany(),
-    prisma.kenoRound.findMany(),
-    prisma.kenoBet.findMany(),
   ]);
 
   const data = { _meta: { timestamp: new Date().toISOString(), source: 'neon', note: 'pre-restore snapshot' },
@@ -67,8 +61,7 @@ async function backupNeon() {
     cartelaDefinitions, calledNumbers, admins, config: cfg, pendingDeposits, depositAttempts,
     agents, agentCommissions, agentCommissionWithdrawals, cartelaReservations,
     pendingWithdrawals, depositAccounts, broadcastTargets, promotions,
-    promotionSchedules, promotionLogs, promotionBonusDistributions,
-    crashRounds, crashBets, slotSpins, kenoRounds, kenoBets };
+    promotionSchedules, promotionLogs, promotionBonusDistributions };
 
   await fs.writeFile(file, JSON.stringify(data, (_k, v) => typeof v === 'bigint' ? v.toString() : v, 2));
   log(`✅ Neon backup saved: ${file}`);

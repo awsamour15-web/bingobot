@@ -42,7 +42,9 @@ export default function RegistrationGate({ children }: Props) {
     }
   }, []);
 
-  useEffect(() => { void tryAuth(); }, [tryAuth]);
+  useEffect(() => {
+    void tryAuth();
+  }, [tryAuth]);
 
   if (status === 'loading') {
     return <div style={{ minHeight: '100dvh', background: '#0c0a1e' }} />;
@@ -62,33 +64,44 @@ export default function RegistrationGate({ children }: Props) {
   if (status === 'unregistered') {
     // Telegram user who hasn't verified their phone yet
     return (
-      <div style={{
-        minHeight: '100dvh',
-        background: 'linear-gradient(180deg, #0e0b25 0%, #0c0a1e 100%)',
-        display: 'flex', flexDirection: 'column', alignItems: 'center',
-        justifyContent: 'center', padding: '0 32px', textAlign: 'center', gap: 20,
-        fontFamily: "'Nunito', sans-serif",
-      }}>
+      <div
+        style={{
+          minHeight: '100dvh',
+          background: 'linear-gradient(180deg, #0e0b25 0%, #0c0a1e 100%)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '0 32px',
+          textAlign: 'center',
+          gap: 20,
+          fontFamily: "'Nunito', sans-serif",
+        }}
+      >
         <div style={{ fontSize: 64 }}>📱</div>
-        <div style={{ fontSize: 22, fontWeight: 900, color: '#f1f5f9', lineHeight: 1.3 }}>
-          Register First
-        </div>
+        <div style={{ fontSize: 22, fontWeight: 900, color: '#f1f5f9', lineHeight: 1.3 }}>Register First</div>
         <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)', lineHeight: 1.7, maxWidth: 300 }}>
           You need to register your phone number before playing.
         </div>
-        <div style={{
-          marginTop: 8,
-          background: 'rgba(124,58,237,0.1)',
-          border: '1px solid rgba(124,58,237,0.3)',
-          borderRadius: 18, padding: '18px 22px',
-          maxWidth: 320, width: '100%',
-        }}>
+        <div
+          style={{
+            marginTop: 8,
+            background: 'rgba(124,58,237,0.1)',
+            border: '1px solid rgba(124,58,237,0.3)',
+            borderRadius: 18,
+            padding: '18px 22px',
+            maxWidth: 320,
+            width: '100%',
+          }}
+        >
           <div style={{ fontSize: 13, fontWeight: 800, color: '#a78bfa', marginBottom: 12, letterSpacing: 0.4 }}>
             HOW TO REGISTER
           </div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', lineHeight: 2, textAlign: 'left' }}>
-            1. Tap <strong style={{ color: '#f1f5f9' }}>Register 📝</strong> in the bot menu<br />
-            2. Share your phone number<br />
+            1. Tap <strong style={{ color: '#f1f5f9' }}>Register 📝</strong> in the bot menu
+            <br />
+            2. Share your phone number
+            <br />
             3. Come back here to play 🎮
           </div>
         </div>

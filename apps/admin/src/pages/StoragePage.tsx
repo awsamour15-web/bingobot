@@ -11,9 +11,6 @@ interface StorageStats {
     roundWinners: number;
     promotionLogs: number;
     transactions: number;
-    crashRounds: number;
-    slotSpins: number;
-    kenoRounds: number;
   };
   dateRange: { oldest: string | null; newest: string | null };
   potentialSavings: Array<{ days: number; rounds: number; entries: number; called: number }>;
@@ -43,13 +40,18 @@ export default function StoragePage() {
     }
   };
 
-  useEffect(() => { loadStats(); }, []);
+  useEffect(() => {
+    loadStats();
+  }, []);
 
   const runDryRun = async () => {
     setCleanupLoading(true);
     setDryRunResult(null);
     try {
-      const data = await adminApiRequest<any>('POST', '/api/admin/storage/cleanup', { days: cleanupDays, dryRun: true });
+      const data = await adminApiRequest<any>('POST', '/api/admin/storage/cleanup', {
+        days: cleanupDays,
+        dryRun: true,
+      });
       setDryRunResult(data);
     } catch (err: any) {
       alert('Dry run failed: ' + err.message);
@@ -59,11 +61,21 @@ export default function StoragePage() {
   };
 
   const runCleanup = async () => {
-    if (!confirm(`⚠️ DELETE all game data older than ${cleanupDays} days?\n\nThis will permanently remove:\n- Game rounds\n- Round entries\n- Called numbers\n- Winners\n\nPlayer balances and transactions are NOT affected.\n\nContinue?`)) return;
+    if (
+      !confirm(
+        `⚠️ DELETE all game data older than ${cleanupDays} days?\n\nThis will permanently remove:\n- Game rounds\n- Round entries\n- Called numbers\n- Winners\n\nPlayer balances and transactions are NOT affected.\n\nContinue?`,
+      )
+    )
+      return;
     setCleanupLoading(true);
     try {
-      const data = await adminApiRequest<any>('POST', '/api/admin/storage/cleanup', { days: cleanupDays, dryRun: false });
-      alert(`✅ Cleanup successful!\n\nDeleted:\n- ${data.deleted.gameRounds.toLocaleString()} rounds\n- ${data.deleted.roundEntries.toLocaleString()} entries\n- ${data.deleted.calledNumbers.toLocaleString()} called numbers`);
+      const data = await adminApiRequest<any>('POST', '/api/admin/storage/cleanup', {
+        days: cleanupDays,
+        dryRun: false,
+      });
+      alert(
+        `✅ Cleanup successful!\n\nDeleted:\n- ${data.deleted.gameRounds.toLocaleString()} rounds\n- ${data.deleted.roundEntries.toLocaleString()} entries\n- ${data.deleted.calledNumbers.toLocaleString()} called numbers`,
+      );
       setDryRunResult(null);
       await loadStats();
     } catch (err: any) {
@@ -77,7 +89,10 @@ export default function StoragePage() {
     setKeepLoading(true);
     setKeepDryResult(null);
     try {
-      const data = await adminApiRequest<any>('POST', '/api/admin/storage/cleanup-keep-last', { keep: keepCount, dryRun: true });
+      const data = await adminApiRequest<any>('POST', '/api/admin/storage/cleanup-keep-last', {
+        keep: keepCount,
+        dryRun: true,
+      });
       setKeepDryResult(data);
     } catch (err: any) {
       alert('Preview failed: ' + err.message);
@@ -87,11 +102,21 @@ export default function StoragePage() {
   };
 
   const runKeepLast = async () => {
-    if (!confirm(`⚠️ Keep only the last ${keepCount} completed bingo rounds and DELETE all others?\n\nCalled numbers, entries, and winners for old rounds will be permanently removed.\n\nContinue?`)) return;
+    if (
+      !confirm(
+        `⚠️ Keep only the last ${keepCount} completed bingo rounds and DELETE all others?\n\nCalled numbers, entries, and winners for old rounds will be permanently removed.\n\nContinue?`,
+      )
+    )
+      return;
     setKeepLoading(true);
     try {
-      const data = await adminApiRequest<any>('POST', '/api/admin/storage/cleanup-keep-last', { keep: keepCount, dryRun: false });
-      alert(`✅ Done!\n\nDeleted ${data.deleted.gameRounds.toLocaleString()} rounds, ${data.deleted.calledNumbers.toLocaleString()} called numbers, ${data.deleted.roundEntries.toLocaleString()} entries.`);
+      const data = await adminApiRequest<any>('POST', '/api/admin/storage/cleanup-keep-last', {
+        keep: keepCount,
+        dryRun: false,
+      });
+      alert(
+        `✅ Done!\n\nDeleted ${data.deleted.gameRounds.toLocaleString()} rounds, ${data.deleted.calledNumbers.toLocaleString()} called numbers, ${data.deleted.roundEntries.toLocaleString()} entries.`,
+      );
       setKeepDryResult(null);
       await loadStats();
     } catch (err: any) {
@@ -113,7 +138,7 @@ export default function StoragePage() {
 
   const bigTables = stats.tables.slice(0, 10);
   const gameDataBytes = stats.tables
-    .filter(t => ['game_rounds', 'round_entries', 'called_numbers', 'round_winners'].includes(t.table_name))
+    .filter((t) => ['game_rounds', 'round_entries', 'called_numbers', 'round_winners'].includes(t.table_name))
     .reduce((sum, t) => sum + t.bytes, 0);
   const gameDataPct = ((gameDataBytes / stats.total.bytes) * 100).toFixed(1);
 
@@ -125,7 +150,10 @@ export default function StoragePage() {
           <h1 className="text-2xl font-bold flex items-center gap-2">💾 Storage Management</h1>
           <p className="text-gray-600 mt-1">Monitor and clean up database storage</p>
         </div>
-        <button onClick={loadStats} className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 flex items-center gap-2">
+        <button
+          onClick={loadStats}
+          className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 flex items-center gap-2"
+        >
           🔄 Refresh
         </button>
       </div>
@@ -140,9 +168,9 @@ export default function StoragePage() {
           </div>
         </div>
         <div className="text-sm opacity-75 mt-3">
-          Game data uses ~{gameDataPct}% ({bigTables.find(t => t.table_name === 'game_rounds')?.total_size || '?'} rounds +
-          {' ' + (bigTables.find(t => t.table_name === 'round_entries')?.total_size || '?')} entries +
-          {' ' + (bigTables.find(t => t.table_name === 'called_numbers')?.total_size || '?')} called numbers)
+          Game data uses ~{gameDataPct}% ({bigTables.find((t) => t.table_name === 'game_rounds')?.total_size || '?'}{' '}
+          rounds +{' ' + (bigTables.find((t) => t.table_name === 'round_entries')?.total_size || '?')} entries +
+          {' ' + (bigTables.find((t) => t.table_name === 'called_numbers')?.total_size || '?')} called numbers)
         </div>
       </div>
 
@@ -176,7 +204,8 @@ export default function StoragePage() {
         <div className="bg-gray-50 rounded-lg p-4 text-sm">
           <strong>Game Rounds Date Range:</strong>
           <div className="text-gray-600 mt-1">
-            {new Date(stats.dateRange.oldest).toLocaleDateString()} → {new Date(stats.dateRange.newest!).toLocaleDateString()}
+            {new Date(stats.dateRange.oldest).toLocaleDateString()} →{' '}
+            {new Date(stats.dateRange.newest!).toLocaleDateString()}
           </div>
         </div>
       )}
@@ -191,7 +220,8 @@ export default function StoragePage() {
               <span className="ml-2 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Recommended</span>
             </h2>
             <p className="text-sm text-gray-600 mt-1">
-              Keeps only the most recent completed bingo rounds. All called numbers, entries, and winner records for older rounds are permanently deleted.
+              Keeps only the most recent completed bingo rounds. All called numbers, entries, and winner records for
+              older rounds are permanently deleted.
             </p>
           </div>
         </div>
@@ -200,34 +230,60 @@ export default function StoragePage() {
             <label className="block text-sm font-medium mb-2">Number of recent rounds to keep:</label>
             <div className="flex gap-2 flex-wrap">
               {[10, 24, 50, 100].map((n) => (
-                <button key={n} onClick={() => { setKeepCount(n); setKeepDryResult(null); }}
-                  className={`px-4 py-2 rounded-lg font-medium ${keepCount === n ? 'bg-green-500 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'}`}>
+                <button
+                  key={n}
+                  onClick={() => {
+                    setKeepCount(n);
+                    setKeepDryResult(null);
+                  }}
+                  className={`px-4 py-2 rounded-lg font-medium ${keepCount === n ? 'bg-green-500 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'}`}
+                >
                   {n} rounds
                 </button>
               ))}
             </div>
           </div>
           <div className="text-sm text-gray-500">
-            Currently <strong className="text-gray-800">{stats.counts.gameRounds.toLocaleString()}</strong> total rounds • keeping {keepCount} means deleting up to <strong className="text-red-600">{Math.max(0, stats.counts.gameRounds - keepCount).toLocaleString()}</strong> old rounds
+            Currently <strong className="text-gray-800">{stats.counts.gameRounds.toLocaleString()}</strong> total rounds
+            • keeping {keepCount} means deleting up to{' '}
+            <strong className="text-red-600">
+              {Math.max(0, stats.counts.gameRounds - keepCount).toLocaleString()}
+            </strong>{' '}
+            old rounds
           </div>
           {keepDryResult && (
             <div className="bg-green-50 border border-green-200 rounded-lg p-4">
               <div className="font-medium text-sm mb-2">✓ Preview Complete</div>
               <div className="text-sm space-y-1">
-                <div>Would delete <strong>{keepDryResult.wouldDelete.gameRounds.toLocaleString()}</strong> game rounds</div>
-                <div>Would delete <strong>{keepDryResult.wouldDelete.calledNumbers.toLocaleString()}</strong> called numbers</div>
-                <div>Would delete <strong>{keepDryResult.wouldDelete.roundEntries.toLocaleString()}</strong> round entries</div>
-                <div>Would delete <strong>{keepDryResult.wouldDelete.roundWinners.toLocaleString()}</strong> round winners</div>
+                <div>
+                  Would delete <strong>{keepDryResult.wouldDelete.gameRounds.toLocaleString()}</strong> game rounds
+                </div>
+                <div>
+                  Would delete <strong>{keepDryResult.wouldDelete.calledNumbers.toLocaleString()}</strong> called
+                  numbers
+                </div>
+                <div>
+                  Would delete <strong>{keepDryResult.wouldDelete.roundEntries.toLocaleString()}</strong> round entries
+                </div>
+                <div>
+                  Would delete <strong>{keepDryResult.wouldDelete.roundWinners.toLocaleString()}</strong> round winners
+                </div>
               </div>
             </div>
           )}
           <div className="flex gap-3">
-            <button onClick={runKeepLastDryRun} disabled={keepLoading}
-              className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 disabled:opacity-50">
+            <button
+              onClick={runKeepLastDryRun}
+              disabled={keepLoading}
+              className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 disabled:opacity-50"
+            >
               {keepLoading ? 'Running...' : 'Preview'}
             </button>
-            <button onClick={runKeepLast} disabled={keepLoading}
-              className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 flex items-center gap-2">
+            <button
+              onClick={runKeepLast}
+              disabled={keepLoading}
+              className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 flex items-center gap-2"
+            >
               ♻️ {keepLoading ? 'Cleaning...' : `Keep Last ${keepCount} & Delete Rest`}
             </button>
           </div>
@@ -241,7 +297,8 @@ export default function StoragePage() {
           <div className="flex-1">
             <h2 className="text-lg font-semibold">Delete Old Game Data (by Age)</h2>
             <p className="text-sm text-gray-600 mt-1">
-              Permanently removes completed game rounds older than X days. Player balances and transaction history are NOT affected.
+              Permanently removes completed game rounds older than X days. Player balances and transaction history are
+              NOT affected.
             </p>
           </div>
         </div>
@@ -250,8 +307,11 @@ export default function StoragePage() {
             <label className="block text-sm font-medium mb-2">Delete rounds older than:</label>
             <div className="flex gap-2">
               {[1, 2, 7, 14, 30].map((d) => (
-                <button key={d} onClick={() => setCleanupDays(d)}
-                  className={`px-4 py-2 rounded-lg font-medium ${cleanupDays === d ? 'bg-red-500 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'}`}>
+                <button
+                  key={d}
+                  onClick={() => setCleanupDays(d)}
+                  className={`px-4 py-2 rounded-lg font-medium ${cleanupDays === d ? 'bg-red-500 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'}`}
+                >
                   {d} day{d > 1 ? 's' : ''}
                 </button>
               ))}
@@ -260,13 +320,15 @@ export default function StoragePage() {
           {stats.potentialSavings.length > 0 && (
             <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
               <div className="font-medium text-sm mb-2">What will be deleted:</div>
-              {stats.potentialSavings.filter((s) => s.days === cleanupDays).map((s) => (
-                <div key={s.days} className="text-sm space-y-1">
-                  <div>• {s.rounds.toLocaleString()} game rounds</div>
-                  <div>• {s.entries.toLocaleString()} round entries</div>
-                  <div>• {s.called.toLocaleString()} called numbers</div>
-                </div>
-              ))}
+              {stats.potentialSavings
+                .filter((s) => s.days === cleanupDays)
+                .map((s) => (
+                  <div key={s.days} className="text-sm space-y-1">
+                    <div>• {s.rounds.toLocaleString()} game rounds</div>
+                    <div>• {s.entries.toLocaleString()} round entries</div>
+                    <div>• {s.called.toLocaleString()} called numbers</div>
+                  </div>
+                ))}
             </div>
           )}
           {dryRunResult && (
@@ -280,12 +342,18 @@ export default function StoragePage() {
             </div>
           )}
           <div className="flex gap-3">
-            <button onClick={runDryRun} disabled={cleanupLoading}
-              className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 disabled:opacity-50">
+            <button
+              onClick={runDryRun}
+              disabled={cleanupLoading}
+              className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 disabled:opacity-50"
+            >
               {cleanupLoading ? 'Running...' : 'Preview (Dry Run)'}
             </button>
-            <button onClick={runCleanup} disabled={cleanupLoading}
-              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 flex items-center gap-2">
+            <button
+              onClick={runCleanup}
+              disabled={cleanupLoading}
+              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 flex items-center gap-2"
+            >
               ⚠️ {cleanupLoading ? 'Deleting...' : 'Delete Permanently'}
             </button>
           </div>

@@ -38,10 +38,7 @@ function createRound(
  * Simulate updating the global config commission_pct.
  * Returns a new config object; does NOT mutate existing rounds.
  */
-function updateCommissionConfig(
-  _config: ConfigStore,
-  newPct: number,
-): ConfigStore {
+function updateCommissionConfig(_config: ConfigStore, newPct: number): ConfigStore {
   return { platform_commission_pct: newPct };
 }
 
@@ -173,11 +170,7 @@ type JoinResult =
   | { success: true }
   | { success: false; reason: 'PLAYER_SUSPENDED' | 'ROUND_NOT_JOINABLE' | 'INSUFFICIENT_BALANCE' | 'CARTELA_TAKEN' };
 
-function simulateJoin(
-  player: PlayerState,
-  round: RoundState,
-  availableCartela: boolean,
-): JoinResult {
+function simulateJoin(player: PlayerState, round: RoundState, availableCartela: boolean): JoinResult {
   // Suspended guard fires before any other check
   if (player.is_suspended) {
     return { success: false, reason: 'PLAYER_SUSPENDED' };
@@ -200,9 +193,9 @@ describe('Property 16: Suspended Player Cannot Join Rounds', () => {
       fc.property(
         fc.uuid(), // playerId
         fc.float({ min: Math.fround(0), max: Math.fround(100_000), noNaN: true }), // balance
-        fc.float({ min: Math.fround(1), max: Math.fround(1_000), noNaN: true }),   // stake
+        fc.float({ min: Math.fround(1), max: Math.fround(1_000), noNaN: true }), // stake
         fc.boolean(), // cartela available
-        fc.constantFrom<RoundState['status']>('pending', 'active', 'completed'),    // round status
+        fc.constantFrom<RoundState['status']>('pending', 'active', 'completed'), // round status
         (playerId, balance, stake, cartelaAvailable, roundStatus) => {
           const player: PlayerState = { id: playerId, is_suspended: true, balance };
           const round: RoundState = { id: 'round-1', status: roundStatus, stake };
@@ -224,7 +217,7 @@ describe('Property 16: Suspended Player Cannot Join Rounds', () => {
       fc.property(
         fc.uuid(),
         fc.float({ min: Math.fround(1_000), max: Math.fround(100_000), noNaN: true }), // always enough balance
-        fc.float({ min: Math.fround(1), max: Math.fround(100), noNaN: true }),           // stake always < balance
+        fc.float({ min: Math.fround(1), max: Math.fround(100), noNaN: true }), // stake always < balance
         (playerId, balance, stake) => {
           const player: PlayerState = { id: playerId, is_suspended: false, balance };
           const round: RoundState = { id: 'round-1', status: 'pending', stake };
@@ -287,7 +280,7 @@ interface AdjustmentResult {
 
 function simulateAdminAdjustment(
   targetWallet: AdjustmentWallet,
-  amount: number,          // positive = credit, negative = debit
+  amount: number, // positive = credit, negative = debit
   note: string,
   otherWallets: AdjustmentWallet[],
 ): AdjustmentResult {
@@ -337,8 +330,8 @@ describe('Property 18: Admin Manual Adjustment Integrity', () => {
   it('debit adjustment decreases target wallet balance by exactly the specified amount', () => {
     fc.assert(
       fc.property(
-        fc.float({ min: Math.fround(100), max: Math.fround(50_000), noNaN: true }),    // initial balance
-        fc.float({ min: Math.fround(0.01), max: Math.fround(99), noNaN: true }),       // debit amount < balance
+        fc.float({ min: Math.fround(100), max: Math.fround(50_000), noNaN: true }), // initial balance
+        fc.float({ min: Math.fround(0.01), max: Math.fround(99), noNaN: true }), // debit amount < balance
         fc.string({ minLength: 1, maxLength: 200 }),
         (initialBalance, debitAmount, note) => {
           const wallet: AdjustmentWallet = { id: 'w-2', playerId: 'p-2', balance: initialBalance };
@@ -369,12 +362,7 @@ describe('Property 18: Admin Manual Adjustment Integrity', () => {
         ),
         (amount, note, otherWalletSpecs) => {
           const targetWallet: AdjustmentWallet = { id: 'target', playerId: 'p-t', balance: 1_000 };
-          const { otherWallets } = simulateAdminAdjustment(
-            targetWallet,
-            amount,
-            note,
-            otherWalletSpecs,
-          );
+          const { otherWallets } = simulateAdminAdjustment(targetWallet, amount, note, otherWalletSpecs);
 
           // Every other wallet must retain its original balance
           for (let i = 0; i < otherWallets.length; i++) {

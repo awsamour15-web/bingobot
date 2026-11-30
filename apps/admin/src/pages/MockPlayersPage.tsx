@@ -2,15 +2,35 @@ import React, { useState, useEffect, useCallback } from 'react';
 import type { AdminRound } from '@mada/shared';
 import { WIN_PATTERN_LABELS, WinPattern } from '@mada/shared';
 import {
-  getMockPlayers, seedMockPlayers, creditMockPlayer,
-  joinRoundWithMockPlayers, renameMockPlayer, createRound, createMockPlayers,
-  bulkRenameMockPlayers, bulkDeleteMockPlayers, type MockPlayer,
+  getMockPlayers,
+  seedMockPlayers,
+  creditMockPlayer,
+  joinRoundWithMockPlayers,
+  renameMockPlayer,
+  createRound,
+  createMockPlayers,
+  bulkRenameMockPlayers,
+  bulkDeleteMockPlayers,
+  type MockPlayer,
 } from '../lib/api';
 import { adminApiRequest } from '../lib/api';
 import { getAdminRounds } from '../lib/api';
 import {
-  C, Btn, Badge, Card, CardHeader, Table, Th, Td,
-  TrEmpty, TrLoading, Alert, Field, PageHeader, inputCss, StatCard,
+  C,
+  Btn,
+  Badge,
+  Card,
+  CardHeader,
+  Table,
+  Th,
+  Td,
+  TrEmpty,
+  TrLoading,
+  Alert,
+  Field,
+  PageHeader,
+  inputCss,
+  StatCard,
 } from '../components/ui';
 
 // ─── Create Round Card ────────────────────────────────────────────────────────
@@ -39,7 +59,9 @@ function CreateRoundCard({ onCreated }: { onCreated: () => void }) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true); setErr(null); setMsg(null);
+    setLoading(true);
+    setErr(null);
+    setMsg(null);
     try {
       const round = await createRound({
         stake: parseFloat(stake),
@@ -47,12 +69,14 @@ function CreateRoundCard({ onCreated }: { onCreated: () => void }) {
         startTime: new Date(startTime).toISOString(),
         winningPattern: pattern as WinPattern,
       });
-      const label = PATTERN_OPTIONS.find(o => o.value === pattern)?.label ?? pattern;
+      const label = PATTERN_OPTIONS.find((o) => o.value === pattern)?.label ?? pattern;
       setMsg(`✅ Round created: #${round.id.slice(-6).toUpperCase()} — ${label}`);
       onCreated();
     } catch (ex: unknown) {
       setErr((ex as Error).message ?? 'Failed to create round');
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -61,29 +85,56 @@ function CreateRoundCard({ onCreated }: { onCreated: () => void }) {
       {err && <Alert type="error">{err}</Alert>}
       {msg && <Alert type="success">{msg}</Alert>}
       <form onSubmit={handleSubmit}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+            gap: 12,
+            marginBottom: 16,
+          }}
+        >
           <Field label="Stake (ETB)">
             <select style={inputCss} value={stake} onChange={(e) => setStake(e.target.value)} required>
-              {[10, 20, 50].map((s) => <option key={s} value={s}>{s} ETB</option>)}
+              {[10, 20, 50].map((s) => (
+                <option key={s} value={s}>
+                  {s} ETB
+                </option>
+              ))}
             </select>
           </Field>
           <Field label="Max Players">
-            <input style={inputCss} type="number" min="2" max="10000" value={maxPlayers}
-              onChange={(e) => setMaxPlayers(e.target.value)} required />
+            <input
+              style={inputCss}
+              type="number"
+              min="2"
+              max="10000"
+              value={maxPlayers}
+              onChange={(e) => setMaxPlayers(e.target.value)}
+              required
+            />
           </Field>
           <Field label="Start Time">
-            <input style={inputCss} type="datetime-local" value={startTime}
-              onChange={(e) => setStartTime(e.target.value)} required />
+            <input
+              style={inputCss}
+              type="datetime-local"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              required
+            />
           </Field>
           <Field label="Win Pattern">
             <select style={inputCss} value={pattern} onChange={(e) => setPattern(e.target.value)}>
               {PATTERN_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
               ))}
             </select>
           </Field>
         </div>
-        <Btn type="submit" disabled={loading}>{loading ? 'Creating…' : '+ Create Round'}</Btn>
+        <Btn type="submit" disabled={loading}>
+          {loading ? 'Creating…' : '+ Create Round'}
+        </Btn>
       </form>
     </Card>
   );
@@ -101,23 +152,38 @@ function CreateMockPlayerCard({ onCreated }: { onCreated: () => void }) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true); setErr(null); setMsg(null);
+    setLoading(true);
+    setErr(null);
+    setMsg(null);
     try {
       let res;
       if (mode === 'names') {
-        const usernames = namesText.split('\n').map(s => s.trim()).filter(Boolean);
-        if (!usernames.length) { setErr('Enter at least one username'); setLoading(false); return; }
+        const usernames = namesText
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (!usernames.length) {
+          setErr('Enter at least one username');
+          setLoading(false);
+          return;
+        }
         res = await createMockPlayers(usernames.length, usernames);
       } else {
         const n = parseInt(count, 10);
-        if (isNaN(n) || n < 1) { setErr('Enter a valid count >= 1'); setLoading(false); return; }
+        if (isNaN(n) || n < 1) {
+          setErr('Enter a valid count >= 1');
+          setLoading(false);
+          return;
+        }
         res = await createMockPlayers(n);
       }
       setMsg(res.message);
       onCreated();
     } catch (ex: unknown) {
       setErr((ex as Error).message ?? 'Failed');
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -126,13 +192,21 @@ function CreateMockPlayerCard({ onCreated }: { onCreated: () => void }) {
       {err && <Alert type="error">{err}</Alert>}
       {msg && <Alert type="success">{msg}</Alert>}
       <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-        {(['count', 'names'] as const).map(m => (
-          <button key={m} onClick={() => setMode(m)} style={{
-            padding: '6px 16px', borderRadius: 8, border: '1px solid var(--c-border)',
-            background: mode === m ? 'rgba(99,102,241,0.15)' : 'var(--c-surface)',
-            color: mode === m ? '#a5b4fc' : 'var(--c-text-secondary)',
-            fontWeight: 600, fontSize: 13, cursor: 'pointer',
-          }}>
+        {(['count', 'names'] as const).map((m) => (
+          <button
+            key={m}
+            onClick={() => setMode(m)}
+            style={{
+              padding: '6px 16px',
+              borderRadius: 8,
+              border: '1px solid var(--c-border)',
+              background: mode === m ? 'rgba(99,102,241,0.15)' : 'var(--c-surface)',
+              color: mode === m ? '#a5b4fc' : 'var(--c-text-secondary)',
+              fontWeight: 600,
+              fontSize: 13,
+              cursor: 'pointer',
+            }}
+          >
             {m === 'count' ? '# Auto-generate' : '✏ Custom names'}
           </button>
         ))}
@@ -140,22 +214,31 @@ function CreateMockPlayerCard({ onCreated }: { onCreated: () => void }) {
       <form onSubmit={handleSubmit}>
         {mode === 'count' ? (
           <Field label="Number of players to create">
-            <input style={inputCss} type="number" min="1" value={count}
-              onChange={e => setCount(e.target.value)} placeholder="e.g. 50" required />
+            <input
+              style={inputCss}
+              type="number"
+              min="1"
+              value={count}
+              onChange={(e) => setCount(e.target.value)}
+              placeholder="e.g. 50"
+              required
+            />
           </Field>
         ) : (
           <Field label="Usernames (one per line)">
             <textarea
               style={{ ...inputCss, minHeight: 100, resize: 'vertical' }}
               value={namesText}
-              onChange={e => setNamesText(e.target.value)}
+              onChange={(e) => setNamesText(e.target.value)}
               placeholder={'bot_alpha\nbot_beta\nbot_gamma'}
               required
             />
           </Field>
         )}
         <div style={{ marginTop: 12 }}>
-          <Btn type="submit" disabled={loading}>{loading ? 'Creating…' : '+ Create Mock Players'}</Btn>
+          <Btn type="submit" disabled={loading}>
+            {loading ? 'Creating…' : '+ Create Mock Players'}
+          </Btn>
         </div>
       </form>
     </Card>
@@ -170,24 +253,35 @@ function BulkRenameCard({ playerCount, onDone }: { playerCount: number; onDone: 
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const names = namesText.split('\n').map(s => s.trim()).filter(Boolean);
+  const names = namesText
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setErr(null); setMsg(null);
-    if (!names.length) { setErr('Paste at least one username'); return; }
-    if (!playerCount) { setErr('No mock players exist yet'); return; }
+    setErr(null);
+    setMsg(null);
+    if (!names.length) {
+      setErr('Paste at least one username');
+      return;
+    }
+    if (!playerCount) {
+      setErr('No mock players exist yet');
+      return;
+    }
     setLoading(true);
     try {
       const res = await bulkRenameMockPlayers(names);
-      const extra = res.unusedUsernames > 0
-        ? ` · ${res.unusedUsernames} name(s) unused (fewer mock players than names)`
-        : '';
+      const extra =
+        res.unusedUsernames > 0 ? ` · ${res.unusedUsernames} name(s) unused (fewer mock players than names)` : '';
       setMsg(`✅ Renamed ${res.renamed} of ${res.totalMockPlayers} mock players${extra}`);
       onDone();
     } catch (ex: unknown) {
       setErr((ex as Error).message ?? 'Bulk rename failed');
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -203,7 +297,7 @@ function BulkRenameCard({ playerCount, onDone }: { playerCount: number; onDone: 
           <textarea
             style={{ ...inputCss, minHeight: 140, resize: 'vertical', fontFamily: 'monospace' }}
             value={namesText}
-            onChange={e => setNamesText(e.target.value)}
+            onChange={(e) => setNamesText(e.target.value)}
             placeholder={'Abdi_k7\nMura23\nTesh_x9\n…'}
             spellCheck={false}
           />
@@ -229,9 +323,16 @@ function DangerZoneCard({ playerCount, onDone }: { playerCount: number; onDone: 
   const confirmed = confirmText.trim().toUpperCase() === 'DELETE';
 
   async function handleDelete() {
-    setErr(null); setMsg(null);
-    if (!playerCount) { setErr('There are no mock players to delete'); return; }
-    if (!confirmed) { setErr('Type DELETE to confirm'); return; }
+    setErr(null);
+    setMsg(null);
+    if (!playerCount) {
+      setErr('There are no mock players to delete');
+      return;
+    }
+    if (!confirmed) {
+      setErr('Type DELETE to confirm');
+      return;
+    }
     setLoading(true);
     try {
       const res = await bulkDeleteMockPlayers({ all: true });
@@ -240,7 +341,9 @@ function DangerZoneCard({ playerCount, onDone }: { playerCount: number; onDone: 
       onDone();
     } catch (ex: unknown) {
       setErr((ex as Error).message ?? 'Bulk delete failed');
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -251,13 +354,20 @@ function DangerZoneCard({ playerCount, onDone }: { playerCount: number; onDone: 
       />
       {err && <Alert type="error">{err}</Alert>}
       {msg && <Alert type="success">{msg}</Alert>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))', gap: 12, marginBottom: 16 }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))',
+          gap: 12,
+          marginBottom: 16,
+        }}
+      >
         <Field label={`Type DELETE to confirm (${playerCount} mock player(s))`}>
           <input
             style={inputCss}
             type="text"
             value={confirmText}
-            onChange={e => setConfirmText(e.target.value)}
+            onChange={(e) => setConfirmText(e.target.value)}
             placeholder="DELETE"
             autoComplete="off"
           />
@@ -278,14 +388,18 @@ function SeedCard({ onSeeded }: { onSeeded: () => void }) {
   const [err, setErr] = useState<string | null>(null);
 
   async function handleSeed() {
-    setLoading(true); setErr(null); setMsg(null);
+    setLoading(true);
+    setErr(null);
+    setMsg(null);
     try {
       const r = await seedMockPlayers();
       setMsg(r.message);
       onSeeded();
     } catch (e: unknown) {
       setErr((e as Error).message ?? 'Failed');
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -293,7 +407,9 @@ function SeedCard({ onSeeded }: { onSeeded: () => void }) {
       <CardHeader title="Setup" subtitle="Create up to 50 mock players in the database if they don't exist yet" />
       {err && <Alert type="error">{err}</Alert>}
       {msg && <Alert type="success">{msg}</Alert>}
-      <Btn onClick={handleSeed} disabled={loading}>{loading ? 'Seeding…' : '🌱 Seed Mock Players'}</Btn>
+      <Btn onClick={handleSeed} disabled={loading}>
+        {loading ? 'Seeding…' : '🌱 Seed Mock Players'}
+      </Btn>
     </Card>
   );
 }
@@ -309,17 +425,26 @@ function ResetBalancesCard({ onDone }: { onDone: () => void }) {
   async function handleReset(e: React.FormEvent) {
     e.preventDefault();
     const n = parseFloat(amount);
-    if (isNaN(n) || n < 0) { setErr('Enter a valid amount (>= 0)'); return; }
-    setLoading(true); setErr(null); setMsg(null);
+    if (isNaN(n) || n < 0) {
+      setErr('Enter a valid amount (>= 0)');
+      return;
+    }
+    setLoading(true);
+    setErr(null);
+    setMsg(null);
     try {
       const r = await adminApiRequest<{ updated: number; amount: number }>(
-        'POST', '/api/admin/mock-players/reset-balances', { amount: n },
+        'POST',
+        '/api/admin/mock-players/reset-balances',
+        { amount: n },
       );
       setMsg(`✅ Reset ${r.updated} mock player wallets (main + play) to ${r.amount} ETB`);
       onDone();
     } catch (ex: unknown) {
       setErr((ex as Error).message ?? 'Failed');
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -329,10 +454,20 @@ function ResetBalancesCard({ onDone }: { onDone: () => void }) {
       {msg && <Alert type="success">{msg}</Alert>}
       <form onSubmit={handleReset} style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
         <Field label="Amount (ETB)">
-          <input style={inputCss} type="number" min="0" step="any" value={amount}
-            onChange={(e) => setAmount(e.target.value)} placeholder="200" required />
+          <input
+            style={inputCss}
+            type="number"
+            min="0"
+            step="any"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="200"
+            required
+          />
         </Field>
-        <Btn type="submit" disabled={loading}>{loading ? 'Resetting…' : '🔄 Reset All Balances'}</Btn>
+        <Btn type="submit" disabled={loading}>
+          {loading ? 'Resetting…' : '🔄 Reset All Balances'}
+        </Btn>
       </form>
     </Card>
   );
@@ -340,11 +475,7 @@ function ResetBalancesCard({ onDone }: { onDone: () => void }) {
 
 // ─── Credit Modal ─────────────────────────────────────────────────────────────
 
-function CreditModal({ player, onClose, onDone }: {
-  player: MockPlayer;
-  onClose: () => void;
-  onDone: () => void;
-}) {
+function CreditModal({ player, onClose, onDone }: { player: MockPlayer; onClose: () => void; onDone: () => void }) {
   const [amount, setAmount] = useState('');
   const [wallet, setWallet] = useState<'play' | 'main'>('play');
   const [loading, setLoading] = useState(false);
@@ -353,8 +484,12 @@ function CreditModal({ player, onClose, onDone }: {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const n = parseFloat(amount);
-    if (isNaN(n) || n <= 0) { setErr('Enter a positive amount'); return; }
-    setLoading(true); setErr(null);
+    if (isNaN(n) || n <= 0) {
+      setErr('Enter a positive amount');
+      return;
+    }
+    setLoading(true);
+    setErr(null);
     try {
       await creditMockPlayer(player.id, n, wallet);
       onDone();
@@ -366,14 +501,29 @@ function CreditModal({ player, onClose, onDone }: {
   }
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 400,
-    }} onClick={onClose}>
-      <div style={{
-        background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 14,
-        padding: 24, width: 340, maxWidth: '90vw',
-      }} onClick={(e) => e.stopPropagation()}>
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(0,0,0,0.6)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 400,
+      }}
+      onClick={onClose}
+    >
+      <div
+        style={{
+          background: 'var(--c-card)',
+          border: '1px solid var(--c-border)',
+          borderRadius: 14,
+          padding: 24,
+          width: 340,
+          maxWidth: '90vw',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <h3 style={{ margin: '0 0 16px', fontSize: 15, fontWeight: 700, color: 'var(--c-text)' }}>
           Credit — {player.username}
         </h3>
@@ -381,8 +531,17 @@ function CreditModal({ player, onClose, onDone }: {
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: 12 }}>
             <Field label="Amount (ETB)">
-              <input style={inputCss} type="number" min="1" step="any" value={amount}
-                onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 100" required autoFocus />
+              <input
+                style={inputCss}
+                type="number"
+                min="1"
+                step="any"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="e.g. 100"
+                required
+                autoFocus
+              />
             </Field>
           </div>
           <div style={{ marginBottom: 16 }}>
@@ -394,8 +553,12 @@ function CreditModal({ player, onClose, onDone }: {
             </Field>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <Btn type="submit" disabled={loading}>{loading ? 'Crediting…' : 'Credit'}</Btn>
-            <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
+            <Btn type="submit" disabled={loading}>
+              {loading ? 'Crediting…' : 'Credit'}
+            </Btn>
+            <Btn variant="ghost" onClick={onClose}>
+              Cancel
+            </Btn>
           </div>
         </form>
       </div>
@@ -405,19 +568,19 @@ function CreditModal({ player, onClose, onDone }: {
 
 // ─── Rename Modal ─────────────────────────────────────────────────────────────
 
-function RenameModal({ player, onClose, onDone }: {
-  player: MockPlayer;
-  onClose: () => void;
-  onDone: () => void;
-}) {
+function RenameModal({ player, onClose, onDone }: { player: MockPlayer; onClose: () => void; onDone: () => void }) {
   const [username, setUsername] = useState(player.username);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!username.trim()) { setErr('Username cannot be empty'); return; }
-    setLoading(true); setErr(null);
+    if (!username.trim()) {
+      setErr('Username cannot be empty');
+      return;
+    }
+    setLoading(true);
+    setErr(null);
     try {
       await renameMockPlayer(player.id, username.trim());
       onDone();
@@ -429,14 +592,29 @@ function RenameModal({ player, onClose, onDone }: {
   }
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 400,
-    }} onClick={onClose}>
-      <div style={{
-        background: 'var(--c-card)', border: '1px solid var(--c-border)', borderRadius: 14,
-        padding: 24, width: 340, maxWidth: '90vw',
-      }} onClick={(e) => e.stopPropagation()}>
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(0,0,0,0.6)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 400,
+      }}
+      onClick={onClose}
+    >
+      <div
+        style={{
+          background: 'var(--c-card)',
+          border: '1px solid var(--c-border)',
+          borderRadius: 14,
+          padding: 24,
+          width: 340,
+          maxWidth: '90vw',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <h3 style={{ margin: '0 0 16px', fontSize: 15, fontWeight: 700, color: 'var(--c-text)' }}>
           Rename — {player.username}
         </h3>
@@ -444,13 +622,24 @@ function RenameModal({ player, onClose, onDone }: {
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: 16 }}>
             <Field label="New Username">
-              <input style={inputCss} type="text" value={username}
-                onChange={(e) => setUsername(e.target.value)} placeholder="e.g. john_bot" required autoFocus />
+              <input
+                style={inputCss}
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="e.g. john_bot"
+                required
+                autoFocus
+              />
             </Field>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <Btn type="submit" disabled={loading}>{loading ? 'Saving…' : 'Save'}</Btn>
-            <Btn variant="ghost" onClick={onClose}>Cancel</Btn>
+            <Btn type="submit" disabled={loading}>
+              {loading ? 'Saving…' : 'Save'}
+            </Btn>
+            <Btn variant="ghost" onClick={onClose}>
+              Cancel
+            </Btn>
           </div>
         </form>
       </div>
@@ -460,10 +649,7 @@ function RenameModal({ player, onClose, onDone }: {
 
 // ─── Join Round Form ──────────────────────────────────────────────────────────
 
-function JoinRoundCard({ players, onJoined }: {
-  players: MockPlayer[];
-  onJoined: () => void;
-}) {
+function JoinRoundCard({ players, onJoined }: { players: MockPlayer[]; onJoined: () => void }) {
   const [rounds, setRounds] = useState<AdminRound[]>([]);
   const [roundId, setRoundId] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -473,10 +659,12 @@ function JoinRoundCard({ players, onJoined }: {
   const [result, setResult] = useState<string | null>(null);
 
   useEffect(() => {
-    getAdminRounds(1).then((r) => {
-      const items: AdminRound[] = (r as any).items ?? (Array.isArray(r) ? r : []);
-      setRounds(items.filter((ro) => ro.status === 'pending'));
-    }).catch(() => {});
+    getAdminRounds(1)
+      .then((r) => {
+        const items: AdminRound[] = (r as any).items ?? (Array.isArray(r) ? r : []);
+        setRounds(items.filter((ro) => ro.status === 'pending'));
+      })
+      .catch(() => {});
   }, []);
 
   function toggleAll() {
@@ -486,17 +674,29 @@ function JoinRoundCard({ players, onJoined }: {
 
   function toggle(id: string) {
     const s = new Set(selected);
-    if (s.has(id)) s.delete(id); else s.add(id);
+    if (s.has(id)) s.delete(id);
+    else s.add(id);
     setSelected(s);
   }
 
   async function handleJoin(e: React.FormEvent) {
     e.preventDefault();
-    if (!roundId) { setErr('Select a round'); return; }
-    if (!selected.size) { setErr('Select at least one mock player'); return; }
+    if (!roundId) {
+      setErr('Select a round');
+      return;
+    }
+    if (!selected.size) {
+      setErr('Select at least one mock player');
+      return;
+    }
     const bal = parseFloat(balance);
-    if (isNaN(bal) || bal < 0) { setErr('Balance must be >= 0'); return; }
-    setLoading(true); setErr(null); setResult(null);
+    if (isNaN(bal) || bal < 0) {
+      setErr('Balance must be >= 0');
+      return;
+    }
+    setLoading(true);
+    setErr(null);
+    setResult(null);
     try {
       const res = await joinRoundWithMockPlayers(roundId, Array.from(selected), bal);
       setResult(`✅ Joined: ${res.joined.length}${res.errors.length ? ` · ❌ Failed: ${res.errors.length}` : ''}`);
@@ -504,7 +704,9 @@ function JoinRoundCard({ players, onJoined }: {
       onJoined();
     } catch (ex: unknown) {
       setErr((ex as Error).message ?? 'Failed');
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -513,7 +715,14 @@ function JoinRoundCard({ players, onJoined }: {
       {err && <Alert type="error">{err}</Alert>}
       {result && <Alert type="success">{result}</Alert>}
       <form onSubmit={handleJoin}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))', gap: 12, marginBottom: 16 }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))',
+            gap: 12,
+            marginBottom: 16,
+          }}
+        >
           <Field label="Pending Round">
             <select style={inputCss} value={roundId} onChange={(e) => setRoundId(e.target.value)} required>
               <option value="">— select —</option>
@@ -525,29 +734,60 @@ function JoinRoundCard({ players, onJoined }: {
             </select>
           </Field>
           <Field label="Balance per player (ETB)">
-            <input style={inputCss} type="number" min="0" step="any" value={balance}
-              onChange={(e) => setBalance(e.target.value)} placeholder="e.g. 200" required />
+            <input
+              style={inputCss}
+              type="number"
+              min="0"
+              step="any"
+              value={balance}
+              onChange={(e) => setBalance(e.target.value)}
+              placeholder="e.g. 200"
+              required
+            />
           </Field>
         </div>
 
         {/* Player checkboxes */}
         <div style={{ marginBottom: 12 }}>
-          <button type="button" onClick={toggleAll}
-            style={{ background: 'none', border: 'none', color: C.primary, cursor: 'pointer', fontSize: 12, padding: 0, marginBottom: 8 }}>
+          <button
+            type="button"
+            onClick={toggleAll}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: C.primary,
+              cursor: 'pointer',
+              fontSize: 12,
+              padding: 0,
+              marginBottom: 8,
+            }}
+          >
             {selected.size === players.length ? 'Deselect all' : 'Select all'}
           </button>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {players.map((p) => (
-              <label key={p.id} style={{
-                display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer',
-                padding: '4px 10px', borderRadius: 8, fontSize: 12,
-                background: selected.has(p.id) ? 'rgba(99,102,241,0.15)' : 'var(--c-surface)',
-                border: `1px solid ${selected.has(p.id) ? 'rgba(99,102,241,0.4)' : 'var(--c-border)'}`,
-                color: selected.has(p.id) ? '#a5b4fc' : 'var(--c-text-secondary)',
-                transition: 'all 0.15s',
-              }}>
-                <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggle(p.id)}
-                  style={{ accentColor: '#6366f1' }} />
+              <label
+                key={p.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  cursor: 'pointer',
+                  padding: '4px 10px',
+                  borderRadius: 8,
+                  fontSize: 12,
+                  background: selected.has(p.id) ? 'rgba(99,102,241,0.15)' : 'var(--c-surface)',
+                  border: `1px solid ${selected.has(p.id) ? 'rgba(99,102,241,0.4)' : 'var(--c-border)'}`,
+                  color: selected.has(p.id) ? '#a5b4fc' : 'var(--c-text-secondary)',
+                  transition: 'all 0.15s',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={selected.has(p.id)}
+                  onChange={() => toggle(p.id)}
+                  style={{ accentColor: '#6366f1' }}
+                />
                 {p.username}
               </label>
             ))}
@@ -564,7 +804,12 @@ function JoinRoundCard({ players, onJoined }: {
 
 // ─── Players Table ────────────────────────────────────────────────────────────
 
-function PlayersTable({ players, loading, onCredit, onRename }: {
+function PlayersTable({
+  players,
+  loading,
+  onCredit,
+  onRename,
+}: {
   players: MockPlayer[];
   loading: boolean;
   onCredit: (p: MockPlayer) => void;
@@ -583,27 +828,35 @@ function PlayersTable({ players, loading, onCredit, onRename }: {
         </tr>
       </thead>
       <tbody>
-        {loading ? <TrLoading cols={6} /> :
-         !players.length ? <TrEmpty cols={6} message="No mock players yet. Click 'Seed Mock Players' above." /> :
-         players.map((p) => (
-          <tr key={p.id}>
-            <Td mono>{p.username}</Td>
-            <Td><span style={{ fontWeight: 600, color: '#4ade80' }}>{p.play_wallet_balance.toFixed(2)} ETB</span></Td>
-            <Td>{p.main_wallet_balance.toFixed(2)} ETB</Td>
-            <Td muted>{p.total_games}</Td>
-            <Td>
-              {p.is_suspended
-                ? <Badge variant="danger">Suspended</Badge>
-                : <Badge variant="success">Active</Badge>}
-            </Td>
-            <Td>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <Btn size="sm" variant="outline" onClick={() => onCredit(p)}>+ Credit</Btn>
-                <Btn size="sm" variant="ghost" onClick={() => onRename(p)}>✏ Rename</Btn>
-              </div>
-            </Td>
-          </tr>
-        ))}
+        {loading ? (
+          <TrLoading cols={6} />
+        ) : !players.length ? (
+          <TrEmpty cols={6} message="No mock players yet. Click 'Seed Mock Players' above." />
+        ) : (
+          players.map((p) => (
+            <tr key={p.id}>
+              <Td mono>{p.username}</Td>
+              <Td>
+                <span style={{ fontWeight: 600, color: '#4ade80' }}>{p.play_wallet_balance.toFixed(2)} ETB</span>
+              </Td>
+              <Td>{p.main_wallet_balance.toFixed(2)} ETB</Td>
+              <Td muted>{p.total_games}</Td>
+              <Td>
+                {p.is_suspended ? <Badge variant="danger">Suspended</Badge> : <Badge variant="success">Active</Badge>}
+              </Td>
+              <Td>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <Btn size="sm" variant="outline" onClick={() => onCredit(p)}>
+                    + Credit
+                  </Btn>
+                  <Btn size="sm" variant="ghost" onClick={() => onRename(p)}>
+                    ✏ Rename
+                  </Btn>
+                </div>
+              </Td>
+            </tr>
+          ))
+        )}
       </tbody>
     </Table>
   );
@@ -622,7 +875,10 @@ function BotConfigCard() {
   const [msg, setMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    adminApiRequest<{ enabled: boolean; winEnabled: boolean; count: number; balance: number; stakes: number[] }>('GET', '/api/admin/mock-players/bot-config')
+    adminApiRequest<{ enabled: boolean; winEnabled: boolean; count: number; balance: number; stakes: number[] }>(
+      'GET',
+      '/api/admin/mock-players/bot-config',
+    )
       .then((d) => {
         setEnabled(d.enabled);
         setWinEnabled(d.winEnabled ?? false);
@@ -637,14 +893,19 @@ function BotConfigCard() {
   function toggleStake(s: number) {
     setStakes((prev) => {
       const next = new Set(prev);
-      if (next.has(s)) next.delete(s); else next.add(s);
+      if (next.has(s)) next.delete(s);
+      else next.add(s);
       return next;
     });
   }
 
   async function save() {
-    if (!stakes.size) { setMsg('Select at least one stake'); return; }
-    setSaving(true); setMsg(null);
+    if (!stakes.size) {
+      setMsg('Select at least one stake');
+      return;
+    }
+    setSaving(true);
+    setMsg(null);
     try {
       await adminApiRequest('PATCH', '/api/admin/mock-players/bot-config', {
         enabled,
@@ -654,38 +915,89 @@ function BotConfigCard() {
         stakes: [...stakes],
       });
       setMsg('Saved');
-    } catch { setMsg('Failed to save'); }
-    finally { setSaving(false); }
+    } catch {
+      setMsg('Failed to save');
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (loading) return null;
 
   return (
     <Card style={{ marginBottom: 20 }}>
-      <CardHeader title="Auto-Join Bot" subtitle="Mock players automatically join new pending rounds with a randomized stagger" />
+      <CardHeader
+        title="Auto-Join Bot"
+        subtitle="Mock players automatically join new pending rounds with a randomized stagger"
+      />
       {msg && <Alert type={msg === 'Saved' ? 'success' : 'error'}>{msg}</Alert>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginBottom: 16 }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+          gap: 12,
+          marginBottom: 16,
+        }}
+      >
         <div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, color: 'var(--c-text)' }}>
-            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)}
-              style={{ accentColor: '#6366f1', width: 16, height: 16 }} />
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              cursor: 'pointer',
+              fontSize: 13,
+              color: 'var(--c-text)',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(e) => setEnabled(e.target.checked)}
+              style={{ accentColor: '#6366f1', width: 16, height: 16 }}
+            />
             Enabled
           </label>
         </div>
         <div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, color: 'var(--c-text)' }}>
-            <input type="checkbox" checked={winEnabled} onChange={(e) => setWinEnabled(e.target.checked)}
-              style={{ accentColor: '#f59e0b', width: 16, height: 16 }} />
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              cursor: 'pointer',
+              fontSize: 13,
+              color: 'var(--c-text)',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={winEnabled}
+              onChange={(e) => setWinEnabled(e.target.checked)}
+              style={{ accentColor: '#f59e0b', width: 16, height: 16 }}
+            />
             Guaranteed Win (one mock player wins each round)
           </label>
         </div>
         <Field label="Players per round (1–500)">
-          <input style={inputCss} type="number" min="1" max="500" value={count}
-            onChange={(e) => setCount(e.target.value)} />
+          <input
+            style={inputCss}
+            type="number"
+            min="1"
+            max="500"
+            value={count}
+            onChange={(e) => setCount(e.target.value)}
+          />
         </Field>
         <Field label="Balance per player (0 = auto-cover stake)">
-          <input style={inputCss} type="number" min="0" step="any" value={balance}
-            onChange={(e) => setBalance(e.target.value)} />
+          <input
+            style={inputCss}
+            type="number"
+            min="0"
+            step="any"
+            value={balance}
+            onChange={(e) => setBalance(e.target.value)}
+          />
         </Field>
       </div>
 
@@ -696,23 +1008,38 @@ function BotConfigCard() {
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {[10, 20, 50].map((s) => (
-            <label key={s} style={{
-              display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer',
-              padding: '6px 14px', borderRadius: 8, fontSize: 13, fontWeight: 600,
-              background: stakes.has(s) ? 'rgba(99,102,241,0.15)' : 'var(--c-surface)',
-              border: `1px solid ${stakes.has(s) ? 'rgba(99,102,241,0.4)' : 'var(--c-border)'}`,
-              color: stakes.has(s) ? '#a5b4fc' : 'var(--c-text-secondary)',
-              transition: 'all 0.15s',
-            }}>
-              <input type="checkbox" checked={stakes.has(s)} onChange={() => toggleStake(s)}
-                style={{ accentColor: '#6366f1' }} />
+            <label
+              key={s}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                cursor: 'pointer',
+                padding: '6px 14px',
+                borderRadius: 8,
+                fontSize: 13,
+                fontWeight: 600,
+                background: stakes.has(s) ? 'rgba(99,102,241,0.15)' : 'var(--c-surface)',
+                border: `1px solid ${stakes.has(s) ? 'rgba(99,102,241,0.4)' : 'var(--c-border)'}`,
+                color: stakes.has(s) ? '#a5b4fc' : 'var(--c-text-secondary)',
+                transition: 'all 0.15s',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={stakes.has(s)}
+                onChange={() => toggleStake(s)}
+                style={{ accentColor: '#6366f1' }}
+              />
               {s} ETB
             </label>
           ))}
         </div>
       </div>
 
-      <Btn onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save Settings'}</Btn>
+      <Btn onClick={save} disabled={saving}>
+        {saving ? 'Saving…' : 'Save Settings'}
+      </Btn>
     </Card>
   );
 }
@@ -727,28 +1054,28 @@ export function MockPlayersPage() {
   const [renameTarget, setRenameTarget] = useState<MockPlayer | null>(null);
 
   const [countdownSeconds, setCountdownSeconds] = useState(0);
-const [countdownActive, setCountdownActive] = useState(false);
-const [countdownRunning, setCountdownRunning] = useState(false);
+  const [countdownActive, setCountdownActive] = useState(false);
+  const [countdownRunning, setCountdownRunning] = useState(false);
 
-// Countdown effect — starts when the round join signals us to
-// Countdown effect — starts when the round join signals us to
-useEffect(() => {
-  if (!countdownRunning) {
-    // When countdownRunning becomes false, clean up and hide the banner
-    setCountdownActive(false);
-    setCountdownSeconds(0);
-    return;
-  }
-  // New round join — start a fresh 40s countdown
-  setCountdownActive(true);
-  setCountdownSeconds(40);
-  const interval = setInterval(() => setCountdownSeconds((s) => Math.max(0, s - 1)), 1000);
-  // When the timer reaches 0, automatically stop the countdown
-  if (countdownSeconds <= 0) {
-    setCountdownRunning(false);
-  }
-  return () => clearInterval(interval);
-}, [countdownRunning, countdownSeconds]);
+  // Countdown effect — starts when the round join signals us to
+  // Countdown effect — starts when the round join signals us to
+  useEffect(() => {
+    if (!countdownRunning) {
+      // When countdownRunning becomes false, clean up and hide the banner
+      setCountdownActive(false);
+      setCountdownSeconds(0);
+      return;
+    }
+    // New round join — start a fresh 40s countdown
+    setCountdownActive(true);
+    setCountdownSeconds(40);
+    const interval = setInterval(() => setCountdownSeconds((s) => Math.max(0, s - 1)), 1000);
+    // When the timer reaches 0, automatically stop the countdown
+    if (countdownSeconds <= 0) {
+      setCountdownRunning(false);
+    }
+    return () => clearInterval(interval);
+  }, [countdownRunning, countdownSeconds]);
 
   const fetchPlayers = useCallback(async () => {
     setFetchErr(null);
@@ -757,7 +1084,9 @@ useEffect(() => {
       setPlayers(data);
     } catch (e: unknown) {
       setFetchErr((e as Error).message ?? 'Failed to load mock players');
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -772,10 +1101,17 @@ useEffect(() => {
     <div className="fade-in">
       <PageHeader title="Mock Players" />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 14, marginBottom: 20 }}>
-        <StatCard icon="🤖" label="Total Bots"    value={players.length} color={C.primary} />
-        <StatCard icon="✅" label="Active"         value={active}         color={C.success} />
-        <StatCard icon="🎮" label="Games Played"  value={totalGames}     color={C.info} />
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))',
+          gap: 14,
+          marginBottom: 20,
+        }}
+      >
+        <StatCard icon="🤖" label="Total Bots" value={players.length} color={C.primary} />
+        <StatCard icon="✅" label="Active" value={active} color={C.success} />
+        <StatCard icon="🎮" label="Games Played" value={totalGames} color={C.info} />
         <StatCard icon="💰" label="Total Play Bal" value={`${totalPlay.toFixed(0)} ETB`} color={C.warning} />
       </div>
 
@@ -803,32 +1139,32 @@ useEffect(() => {
       <BotConfigCard />
 
       {players.length > 0 && (
-        <JoinRoundCard players={players} onJoined={() => { fetchPlayers(); setCountdownRunning(true); }} />
+        <JoinRoundCard
+          players={players}
+          onJoined={() => {
+            fetchPlayers();
+            setCountdownRunning(true);
+          }}
+        />
       )}
 
       <Card>
         <CardHeader
           title="Mock Players"
           subtitle="Bot-controlled players managed by admin"
-          action={<span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-muted)' }}>{players.length} players</span>}
+          action={
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-muted)' }}>{players.length} players</span>
+          }
         />
         <PlayersTable players={players} loading={loading} onCredit={setCreditTarget} onRename={setRenameTarget} />
       </Card>
 
       {creditTarget && (
-        <CreditModal
-          player={creditTarget}
-          onClose={() => setCreditTarget(null)}
-          onDone={fetchPlayers}
-        />
+        <CreditModal player={creditTarget} onClose={() => setCreditTarget(null)} onDone={fetchPlayers} />
       )}
 
       {renameTarget && (
-        <RenameModal
-          player={renameTarget}
-          onClose={() => setRenameTarget(null)}
-          onDone={fetchPlayers}
-        />
+        <RenameModal player={renameTarget} onClose={() => setRenameTarget(null)} onDone={fetchPlayers} />
       )}
     </div>
   );

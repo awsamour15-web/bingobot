@@ -19,7 +19,10 @@ export class AppError extends Error {
 }
 
 export class ValidationError extends AppError {
-  constructor(message: string, public field?: string) {
+  constructor(
+    message: string,
+    public field?: string,
+  ) {
     super(400, 'VALIDATION_ERROR', message);
   }
 }
@@ -55,7 +58,10 @@ export class RateLimitError extends AppError {
 }
 
 export class DatabaseError extends AppError {
-  constructor(message: string, public originalError?: unknown) {
+  constructor(
+    message: string,
+    public originalError?: unknown,
+  ) {
     super(500, 'DATABASE_ERROR', message, false); // Non-operational
   }
 }
@@ -100,7 +106,7 @@ export const errorLogger = {
   error(error: Error | AppError, req?: Request, metadata?: Record<string, unknown>): void {
     const isAppError = error instanceof AppError;
     const stack = process.env.NODE_ENV !== 'production' ? error.stack : undefined;
-    
+
     this.log({
       timestamp: new Date().toISOString(),
       level: 'error',
@@ -150,21 +156,14 @@ function formatErrorResponse(error: Error | AppError, includeStack = false) {
   // Unknown errors — don't leak internal details in production
   return {
     error: 'INTERNAL_ERROR',
-    message: process.env.NODE_ENV === 'production' 
-      ? 'An unexpected error occurred' 
-      : error.message,
+    message: process.env.NODE_ENV === 'production' ? 'An unexpected error occurred' : error.message,
     ...(includeStack && error.stack ? { stack: error.stack } : {}),
   };
 }
 
 // ─── Express Error Handler Middleware ────────────────────────────────────────
 
-export function errorHandler(
-  err: Error | AppError,
-  req: Request,
-  res: Response,
-  _next: NextFunction,
-): void {
+export function errorHandler(err: Error | AppError, req: Request, res: Response, _next: NextFunction): void {
   // Log the error
   errorLogger.error(err, req);
 
@@ -178,11 +177,7 @@ export function errorHandler(
 
 // ─── Async Route Handler Wrapper ─────────────────────────────────────────────
 
-type AsyncRequestHandler = (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => Promise<void>;
+type AsyncRequestHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
 /**
  * Wraps async route handlers to catch errors and pass them to Express error middleware.
@@ -205,11 +200,9 @@ export function notFoundHandler(req: Request, _res: Response, next: NextFunction
 export function setupGlobalErrorHandlers(): void {
   process.on('unhandledRejection', (reason: unknown) => {
     console.error('[FATAL] Unhandled Promise Rejection:', reason);
-    errorLogger.error(
-      reason instanceof Error ? reason : new Error(String(reason)),
-      undefined,
-      { type: 'unhandledRejection' },
-    );
+    errorLogger.error(reason instanceof Error ? reason : new Error(String(reason)), undefined, {
+      type: 'unhandledRejection',
+    });
     // Don't exit in production — log and continue
     if (process.env.NODE_ENV !== 'production') {
       process.exit(1);
@@ -234,24 +227,21 @@ export function parsePrismaError(error: unknown): AppError {
       // Unique constraint violation
       const target = e.meta?.target?.[0] || 'field';
       return new ConflictError(`Duplicate ${target}`);
-    
+
     case 'P2025':
       // Record not found
       return new NotFoundError('Record');
-    
+
     case 'P2003':
       // Foreign key constraint violation
       return new ValidationError('Invalid reference');
-    
+
     case 'P2014':
       // Relation violation
       return new ConflictError('Cannot delete — related records exist');
-    
+
     default:
-      return new DatabaseError(
-        e.message || 'Database operation failed',
-        error,
-      );
+      return new DatabaseError(e.message || 'Database operation failed', error);
   }
 }
 
@@ -261,9 +251,7 @@ export function parsePrismaError(error: unknown): AppError {
  * Executes an async function with error handling.
  * Returns [error, result] tuple. If error occurred, result is null.
  */
-export async function safeAsync<T>(
-  fn: () => Promise<T>,
-): Promise<[Error | null, T | null]> {
+export async function safeAsync<T>(fn: () => Promise<T>): Promise<[Error | null, T | null]> {
   try {
     const result = await fn();
     return [null, result];

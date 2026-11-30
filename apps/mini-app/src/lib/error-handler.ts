@@ -14,27 +14,27 @@ const errorMessages: Record<string, string> = {
   // Network errors
   NETWORK_ERROR: 'የኢንተርኔት ግንኙነት ችግር አለ። እባክዎ ግንኙነትዎን ያረጋግጡ።\nNo internet connection. Check your network.',
   TIMEOUT: 'ጥያቄው ጊዜው አልፎበታል። እባክዎ እንደገና ይሞክሩ።\nRequest timed out. Try again.',
-  
+
   // Authentication errors
   UNAUTHORIZED: 'እባክዎ እንደገና ይግቡ።\nPlease log in again.',
-  FORBIDDEN: 'ይህን ማድረግ አይፈቀድም።\nYou don\'t have permission.',
+  FORBIDDEN: "ይህን ማድረግ አይፈቀድም።\nYou don't have permission.",
   INVALID_TOKEN: 'የመግቢያ ጊዜዎ አልቋል። እባክዎ እንደገና ይግቡ።\nSession expired. Log in again.',
-  
+
   // Resource errors
   NOT_FOUND: 'ተጠየቀው ነገር አልተገኘም።\nRequested resource not found.',
   ROUND_NOT_FOUND: 'ጨዋታው አልተገኘም።\nGame round not found.',
-  
+
   // Validation errors
   VALIDATION_ERROR: 'የተሳሳተ መረጃ። እባክዎ ያረጋግጡ።\nInvalid input. Check your data.',
   INVALID_CARTELA: 'ካርቴላው ትክክል አይደለም።\nInvalid cartela selection.',
-  
+
   // Business logic errors
   INSUFFICIENT_BALANCE: 'ቀሪ ሂሳብ አይበቃም! እባክዎ ገንዘብ ያስገቡ።\nInsufficient balance! Please deposit.',
   CARTELA_TAKEN: 'ይህ ካርቴላ ተወስዷል። እባክዎ ሌላ ይምረጡ።\nCartela already taken. Pick another.',
   ROUND_NOT_JOINABLE: 'ወደዚህ ጨዋታ መቀላቀል አይቻልም።\nCannot join this round.',
   PLAYER_SUSPENDED: 'መለያዎ ታግዷል። እባክዎ ድጋፍ ያግኙ።\nAccount suspended. Contact support.',
   MAX_CARTELAS_EXCEEDED: 'ከ2 ካርቴላ በላይ መምረጥ አይቻልም።\nMax 2 cartelas allowed.',
-  
+
   // Coupon errors
   COUPON_NOT_FOUND: 'Coupon not found or expired.',
   COUPON_EXHAUSTED: 'All coupons for today have been claimed. Be quick next time!',
@@ -43,7 +43,7 @@ const errorMessages: Record<string, string> = {
   INTERNAL_ERROR: 'የሰርቨር ስህተት። እባክዎ ቆየት ብለው ይሞክሩ።\nServer error. Try again later.',
   DATABASE_ERROR: 'የውሂብ ጎታ ስህተት። እባክዎ ቆየት ብለው ይሞክሩ።\nDatabase error. Try again later.',
   EXTERNAL_SERVICE_ERROR: 'የውጭ አገልግሎት ስህተት። እባክዎ ቆየት ብለው ይሞክሩ።\nExternal service error. Try later.',
-  
+
   // Rate limiting
   RATE_LIMIT: 'በጣም ብዙ ጥያቄዎች። እባክዎ ትንሽ ይጠብቁ።\nToo many requests. Wait a moment.',
 };
@@ -63,7 +63,7 @@ export function parseError(error: unknown): AppError {
   // API error response
   if (typeof error === 'object' && error !== null) {
     const apiError = error as { code?: string; message?: string; statusCode?: number };
-    
+
     const code = apiError.code || 'INTERNAL_ERROR';
     const message = apiError.message || 'Unknown error';
     const userMessage = errorMessages[code] || message;
@@ -128,7 +128,7 @@ export const errorLogger = {
     };
 
     errorLogs.push(log);
-    
+
     // Keep only last MAX_LOGS
     if (errorLogs.length > MAX_LOGS) {
       errorLogs.shift();
@@ -160,12 +160,7 @@ export async function retryAsync<T>(
     onRetry?: (attempt: number, error: unknown) => void;
   } = {},
 ): Promise<T> {
-  const {
-    retries = 3,
-    delay = 1000,
-    backoff = 2,
-    onRetry,
-  } = options;
+  const { retries = 3, delay = 1000, backoff = 2, onRetry } = options;
 
   let lastError: unknown;
 
@@ -174,12 +169,12 @@ export async function retryAsync<T>(
       return await fn();
     } catch (error) {
       lastError = error;
-      
+
       if (attempt < retries) {
         if (onRetry) onRetry(attempt + 1, error);
-        
+
         const waitTime = delay * Math.pow(backoff, attempt);
-        await new Promise(resolve => setTimeout(resolve, waitTime));
+        await new Promise((resolve) => setTimeout(resolve, waitTime));
       }
     }
   }
@@ -193,9 +188,7 @@ export async function retryAsync<T>(
  * Wraps an async function to catch errors and return [error, result] tuple.
  * Usage: const [error, data] = await safeAsync(() => fetchData());
  */
-export async function safeAsync<T>(
-  fn: () => Promise<T>,
-): Promise<[AppError | null, T | null]> {
+export async function safeAsync<T>(fn: () => Promise<T>): Promise<[AppError | null, T | null]> {
   try {
     const result = await fn();
     return [null, result];
@@ -221,7 +214,7 @@ export function getErrorIcon(code: string): string {
     INTERNAL_ERROR: '⚠️',
     DATABASE_ERROR: '💾',
   };
-  
+
   return icons[code] || '❌';
 }
 
@@ -235,6 +228,6 @@ export function getErrorColor(code: string): string {
   if (code.includes('NETWORK') || code.includes('TIMEOUT')) {
     return '#6366f1'; // Indigo for network errors
   }
-  
+
   return '#ef4444'; // Red for general errors
 }

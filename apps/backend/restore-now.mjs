@@ -177,8 +177,6 @@ async function restore(filePath) {
     const tables = [
       'astech_transactions', 'astech_sessions',
       'gregmorn_transactions', 'gregmorn_sessions',
-      'royal_drop_bets', 'plinko_bets', 'keno_bets', 'keno_rounds',
-      'slot_spins', 'crash_bets', 'crash_rounds',
       'promotion_bonus_distributions', 'promotion_logs', 'promotion_schedules', 'promotions',
       'called_numbers', 'round_bonus_winners', 'round_winners', 'round_entries', 'game_rounds',
       'cartela_reservations',
@@ -252,13 +250,6 @@ async function restore(filePath) {
   await rt('promotionSchedules', r => prisma.promotionSchedule.createMany({ data: r, skipDuplicates: true }));
   await rt('promotionLogs', r => prisma.promotionLog.createMany({ data: r, skipDuplicates: true }));
   await rt('promotionBonusDistributions', r => prisma.promotionBonusDistribution.createMany({ data: r, skipDuplicates: true }));
-  await rt('crashRounds', r => prisma.crashRound.createMany({ data: r, skipDuplicates: true }));
-  await rt('crashBets', r => prisma.crashBet.createMany({ data: r, skipDuplicates: true }));
-  await rt('slotSpins', r => prisma.slotSpin.createMany({ data: r, skipDuplicates: true }));
-  await rt('kenoRounds', r => prisma.kenoRound.createMany({ data: r, skipDuplicates: true }));
-  await rt('kenoBets', r => prisma.kenoBet.createMany({ data: r, skipDuplicates: true }));
-  await rt('plinkoBets', r => prisma.plinkoBet.createMany({ data: r, skipDuplicates: true }));
-  await rt('royalDropBets', r => prisma.royalDropBet.createMany({ data: r, skipDuplicates: true }));
   await rt('gregmornSessions', r => prisma.gregmornSession.createMany({ data: r, skipDuplicates: true }));
   await rt('gregmornTransactions', r => prisma.gregmornTransaction.createMany({ data: r, skipDuplicates: true }));
 

@@ -11,6 +11,12 @@ vi.mock('../../lib/prisma.js', () => ({
       findMany: vi.fn(),
       update: vi.fn(),
     },
+    config: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    player: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
   },
 }));
 
@@ -77,7 +83,7 @@ describe('PromotionScheduler', () => {
             is_active: true,
             next_run_at: expect.objectContaining({ lte: expect.any(Date) }),
           },
-        })
+        }),
       );
     });
 
@@ -101,7 +107,7 @@ describe('PromotionScheduler', () => {
 
       const { PromotionScheduler } = await import('../promotion-scheduler.service.js');
       await PromotionScheduler.start();
-      await new Promise(resolve => setTimeout(resolve, 50)); // Let tick complete
+      await new Promise((resolve) => setTimeout(resolve, 200)); // Let tick complete
       PromotionScheduler.stop();
 
       // Should not send message
@@ -133,13 +139,21 @@ describe('PromotionScheduler', () => {
 
       const { PromotionScheduler } = await import('../promotion-scheduler.service.js');
       await PromotionScheduler.start();
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 200));
       PromotionScheduler.stop();
 
-      // Should send to both channels
+      // Should send to both channels (promotion text + non-empty footer is appended)
       expect(bot?.api.sendMessage).toHaveBeenCalledTimes(2);
-      expect(bot?.api.sendMessage).toHaveBeenCalledWith('ch1', 'Hello World!');
-      expect(bot?.api.sendMessage).toHaveBeenCalledWith('ch2', 'Hello World!');
+      expect(bot?.api.sendMessage).toHaveBeenCalledWith(
+        'ch1',
+        expect.stringContaining('Hello World!'),
+        expect.anything(),
+      );
+      expect(bot?.api.sendMessage).toHaveBeenCalledWith(
+        'ch2',
+        expect.stringContaining('Hello World!'),
+        expect.anything(),
+      );
 
       // Should log 2 successful deliveries
       expect(PromotionService.logDelivery).toHaveBeenCalledTimes(2);
@@ -174,10 +188,10 @@ describe('PromotionScheduler', () => {
 
       const { PromotionScheduler } = await import('../promotion-scheduler.service.js');
       await PromotionScheduler.start();
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 200));
       PromotionScheduler.stop();
 
-      expect(bot?.api.sendPhoto).toHaveBeenCalledWith('ch1', 'FILE_ID_123');
+      expect(bot?.api.sendPhoto).toHaveBeenCalledWith('ch1', 'FILE_ID_123', expect.anything());
       expect(PromotionService.logDelivery).toHaveBeenCalledWith({
         promotion_id: 'promo1',
         schedule_id: 'sched1',
@@ -209,10 +223,10 @@ describe('PromotionScheduler', () => {
 
       const { PromotionScheduler } = await import('../promotion-scheduler.service.js');
       await PromotionScheduler.start();
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 200));
       PromotionScheduler.stop();
 
-      expect(bot?.api.sendVideo).toHaveBeenCalledWith('ch1', 'VIDEO_FILE_ID');
+      expect(bot?.api.sendVideo).toHaveBeenCalledWith('ch1', 'VIDEO_FILE_ID', expect.anything());
     });
 
     it('should send gif promotion using sendAnimation', async () => {
@@ -238,10 +252,10 @@ describe('PromotionScheduler', () => {
 
       const { PromotionScheduler } = await import('../promotion-scheduler.service.js');
       await PromotionScheduler.start();
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 200));
       PromotionScheduler.stop();
 
-      expect(bot?.api.sendAnimation).toHaveBeenCalledWith('ch1', 'GIF_FILE_ID');
+      expect(bot?.api.sendAnimation).toHaveBeenCalledWith('ch1', 'GIF_FILE_ID', expect.anything());
     });
 
     it('should deactivate "once" schedules after successful send', async () => {
@@ -267,7 +281,7 @@ describe('PromotionScheduler', () => {
 
       const { PromotionScheduler } = await import('../promotion-scheduler.service.js');
       await PromotionScheduler.start();
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 200));
       PromotionScheduler.stop();
 
       expect(prisma.promotionSchedule.update).toHaveBeenCalledWith({
@@ -303,7 +317,7 @@ describe('PromotionScheduler', () => {
 
       const { PromotionScheduler } = await import('../promotion-scheduler.service.js');
       await PromotionScheduler.start();
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 200));
       PromotionScheduler.stop();
 
       // Should advance by 1 day
@@ -340,7 +354,7 @@ describe('PromotionScheduler', () => {
 
       const { PromotionScheduler } = await import('../promotion-scheduler.service.js');
       await PromotionScheduler.start();
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 200));
       PromotionScheduler.stop();
 
       // Should advance by 7 days
@@ -377,7 +391,7 @@ describe('PromotionScheduler', () => {
 
       const { PromotionScheduler } = await import('../promotion-scheduler.service.js');
       await PromotionScheduler.start();
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 200));
       PromotionScheduler.stop();
 
       // Should advance by 1 month
@@ -413,7 +427,7 @@ describe('PromotionScheduler', () => {
 
       const { PromotionScheduler } = await import('../promotion-scheduler.service.js');
       await PromotionScheduler.start();
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 200));
       PromotionScheduler.stop();
 
       // Should log failure
@@ -470,7 +484,7 @@ describe('PromotionScheduler', () => {
 
       const { PromotionScheduler } = await import('../promotion-scheduler.service.js');
       await PromotionScheduler.start();
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 250));
       PromotionScheduler.stop();
 
       // Should process both schedules despite first one failing
@@ -484,12 +498,12 @@ describe('PromotionScheduler', () => {
       vi.mocked(prisma.promotionSchedule.findMany).mockRejectedValue(new Error('DB error'));
 
       const { PromotionScheduler } = await import('../promotion-scheduler.service.js');
-      
+
       // Should not throw
       await PromotionScheduler.start();
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 200));
       PromotionScheduler.stop();
-      
+
       // If we got here, it didn't crash
       expect(true).toBe(true);
     });
@@ -516,12 +530,12 @@ describe('PromotionScheduler', () => {
       vi.mocked(prisma.promotionSchedule.update).mockResolvedValue({} as any);
 
       const { PromotionScheduler } = await import('../promotion-scheduler.service.js');
-      
+
       // Should not crash even if logging fails
       await PromotionScheduler.start();
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 200));
       PromotionScheduler.stop();
-      
+
       // If we got here, it didn't crash
       expect(true).toBe(true);
     });

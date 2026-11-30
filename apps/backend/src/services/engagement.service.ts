@@ -15,11 +15,11 @@ import { getConfigInt, getConfigOrDefault } from '../lib/config-cache.js';
 
 async function getDailyBonusAmount(streak: number): Promise<number> {
   const [base, b3, b7, b14, b30] = await Promise.all([
-    getConfigInt('daily_bonus_base',   3),
-    getConfigInt('streak_bonus_3',     5),
-    getConfigInt('streak_bonus_7',    15),
-    getConfigInt('streak_bonus_14',   30),
-    getConfigInt('streak_bonus_30',   75),
+    getConfigInt('daily_bonus_base', 3),
+    getConfigInt('streak_bonus_3', 5),
+    getConfigInt('streak_bonus_7', 15),
+    getConfigInt('streak_bonus_14', 30),
+    getConfigInt('streak_bonus_30', 75),
   ]);
 
   let extra = 0;
@@ -66,9 +66,7 @@ export const EngagementService = {
     let newStreak = 1;
     if (player.last_login_date) {
       const lastStr = player.last_login_date.toISOString().slice(0, 10);
-      const diff = Math.round(
-        (new Date(todayStr).getTime() - new Date(lastStr).getTime()) / 86_400_000,
-      );
+      const diff = Math.round((new Date(todayStr).getTime() - new Date(lastStr).getTime()) / 86_400_000);
       newStreak = diff === 1 ? player.login_streak + 1 : 1;
     }
 
@@ -81,9 +79,9 @@ export const EngagementService = {
       await tx.player.update({
         where: { id: playerId },
         data: {
-          login_streak:           newStreak,
-          longest_streak:         newLongest,
-          last_login_date:        today,
+          login_streak: newStreak,
+          longest_streak: newLongest,
+          last_login_date: today,
           daily_bonus_claimed_at: today,
         },
       });
@@ -101,11 +99,11 @@ export const EngagementService = {
       });
       await tx.transaction.create({
         data: {
-          wallet_id:    wallet.id,
-          type:         TxType.bonus,
+          wallet_id: wallet.id,
+          type: TxType.bonus,
           amount,
           reference_id: `daily_bonus_${todayStr}`,
-          note:         `Daily login bonus — Day ${newStreak}`,
+          note: `Daily login bonus — Day ${newStreak}`,
         },
       });
     });
@@ -114,9 +112,7 @@ export const EngagementService = {
   },
 
   /** Return the top N referrers by count of players they've invited. */
-  async getReferralLeaderboard(limit = 10): Promise<
-    Array<{ username: string; referralCount: number; rank: number }>
-  > {
+  async getReferralLeaderboard(limit = 10): Promise<Array<{ username: string; referralCount: number; rank: number }>> {
     const rows = await prisma.player.findMany({
       where: { referrals: { some: {} }, is_mock: false },
       select: {

@@ -34,12 +34,17 @@ async function buildPromoFooter(): Promise<string> {
 
 /** Sleep for `ms` milliseconds */
 function sleep(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms));
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** Send a single message to one destination (channel ID or user telegram_id) */
 async function sendToOne(
-  promotion: { content_type: string; text_content: string | null; media_file_id: string | null; caption?: string | null },
+  promotion: {
+    content_type: string;
+    text_content: string | null;
+    media_file_id: string | null;
+    caption?: string | null;
+  },
   chatId: string,
 ): Promise<void> {
   if (!bot) throw new Error('Bot not initialized');
@@ -48,9 +53,7 @@ async function sendToOne(
   const playLink = `https://t.me/${botUsername}`;
 
   const keyboard = {
-    inline_keyboard: [[
-      { text: '🎮 Play Now', url: playLink }
-    ]]
+    inline_keyboard: [[{ text: '🎮 Play Now', url: playLink }]],
   };
 
   const caption = promotion.caption ?? undefined;
@@ -86,7 +89,7 @@ async function resolveTargets(targets: SendTarget[]): Promise<string[]> {
       // Stream players in batches to avoid OOM on large player bases
       let cursor: string | undefined;
       const BATCH_SIZE = 1000;
-      
+
       while (true) {
         const players = await prisma.player.findMany({
           where: { is_suspended: false },
@@ -95,13 +98,13 @@ async function resolveTargets(targets: SendTarget[]): Promise<string[]> {
           ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
           orderBy: { id: 'asc' },
         });
-        
+
         if (players.length === 0) break;
-        
+
         for (const p of players) {
           if (p.telegram_id != null) ids.push(String(p.telegram_id));
         }
-        
+
         if (players.length < BATCH_SIZE) break;
         cursor = players[players.length - 1]!.id;
       }
@@ -121,10 +124,17 @@ function advanceNextRunAt(frequency: string, from: Date, intervalMinutes?: numbe
       d.setMinutes(d.getMinutes() + mins);
       return d;
     }
-    case 'daily':   d.setDate(d.getDate() + 1); return d;
-    case 'weekly':  d.setDate(d.getDate() + 7); return d;
-    case 'monthly': d.setMonth(d.getMonth() + 1); return d;
-    default:        return null; // 'once' — no next run
+    case 'daily':
+      d.setDate(d.getDate() + 1);
+      return d;
+    case 'weekly':
+      d.setDate(d.getDate() + 7);
+      return d;
+    case 'monthly':
+      d.setMonth(d.getMonth() + 1);
+      return d;
+    default:
+      return null; // 'once' — no next run
   }
 }
 
@@ -132,17 +142,29 @@ function advanceNextRunAt(frequency: string, from: Date, intervalMinutes?: numbe
  * Send a promotion to a list of chat IDs (used by scheduler tick).
  */
 export async function sendPromotion(
-  promotion: { id: string; content_type: string; text_content: string | null; media_file_id: string | null; caption?: string | null },
+  promotion: {
+    id: string;
+    content_type: string;
+    text_content: string | null;
+    media_file_id: string | null;
+    caption?: string | null;
+  },
   schedule: { id: string; channel_ids: string[] },
 ): Promise<{ sent: number; failed: number }> {
   if (!bot) return { sent: 0, failed: 0 };
-  let sent = 0, failed = 0;
+  let sent = 0,
+    failed = 0;
   const SEND_DELAY_MS = 50;
 
   for (const channelId of schedule.channel_ids) {
     try {
       await sendToOne(promotion, channelId);
-      await PromotionService.logDelivery({ promotion_id: promotion.id, schedule_id: schedule.id, channel_id: channelId, status: 'sent' });
+      await PromotionService.logDelivery({
+        promotion_id: promotion.id,
+        schedule_id: schedule.id,
+        channel_id: channelId,
+        status: 'sent',
+      });
       sent++;
     } catch (err) {
       const retryAfter = (err as { parameters?: { retry_after?: number } }).parameters?.retry_after;
@@ -151,19 +173,36 @@ export async function sendPromotion(
         await sleep((retryAfter + 1) * 1000);
         try {
           await sendToOne(promotion, channelId);
-          await PromotionService.logDelivery({ promotion_id: promotion.id, schedule_id: schedule.id, channel_id: channelId, status: 'sent' });
+          await PromotionService.logDelivery({
+            promotion_id: promotion.id,
+            schedule_id: schedule.id,
+            channel_id: channelId,
+            status: 'sent',
+          });
           sent++;
           await sleep(SEND_DELAY_MS);
           continue;
         } catch (retryErr) {
           const retryMessage = retryErr instanceof Error ? retryErr.message : String(retryErr);
-          await PromotionService.logDelivery({ promotion_id: promotion.id, schedule_id: schedule.id, channel_id: channelId, status: 'failed', error_message: retryMessage }).catch(() => {});
+          await PromotionService.logDelivery({
+            promotion_id: promotion.id,
+            schedule_id: schedule.id,
+            channel_id: channelId,
+            status: 'failed',
+            error_message: retryMessage,
+          }).catch(() => {});
           failed++;
         }
       } else {
         const message = err instanceof Error ? err.message : String(err);
         console.error(`[PromotionScheduler] Failed to send to ${channelId}:`, message);
-        await PromotionService.logDelivery({ promotion_id: promotion.id, schedule_id: schedule.id, channel_id: channelId, status: 'failed', error_message: message }).catch(() => {});
+        await PromotionService.logDelivery({
+          promotion_id: promotion.id,
+          schedule_id: schedule.id,
+          channel_id: channelId,
+          status: 'failed',
+          error_message: message,
+        }).catch(() => {});
         failed++;
       }
     }
@@ -186,7 +225,8 @@ export async function sendPromotionNow(
   if (targets.length === 0) throw new Error('At least one target is required');
 
   const chatIds = await resolveTargets(targets);
-  let sent = 0, failed = 0;
+  let sent = 0,
+    failed = 0;
 
   // Telegram allows ~30 msgs/sec. We use a 50ms gap (~20/sec) to stay safely
   // under the limit. On a 429 flood-wait response we honor the retry_after.
@@ -211,12 +251,22 @@ export async function sendPromotionNow(
           continue;
         } catch (retryErr) {
           const retryMessage = retryErr instanceof Error ? retryErr.message : String(retryErr);
-          await PromotionService.logDelivery({ promotion_id: promotion.id, channel_id: chatId, status: 'failed', error_message: retryMessage }).catch(() => {});
+          await PromotionService.logDelivery({
+            promotion_id: promotion.id,
+            channel_id: chatId,
+            status: 'failed',
+            error_message: retryMessage,
+          }).catch(() => {});
           failed++;
         }
       } else {
         const message = err instanceof Error ? err.message : String(err);
-        await PromotionService.logDelivery({ promotion_id: promotion.id, channel_id: chatId, status: 'failed', error_message: message }).catch(() => {});
+        await PromotionService.logDelivery({
+          promotion_id: promotion.id,
+          channel_id: chatId,
+          status: 'failed',
+          error_message: message,
+        }).catch(() => {});
         failed++;
       }
     }
@@ -235,10 +285,10 @@ export async function retryFailedDeliveries(promotionId: string): Promise<{ sent
   if (failedLogs.length === 0) return { sent: 0, failed: 0 };
 
   const promotion = await prisma.promotion.findUniqueOrThrow({ where: { id: promotionId } });
-  const uniqueChannelIds = [...new Set(failedLogs.map(l => l.channel_id))];
+  const uniqueChannelIds = [...new Set(failedLogs.map((l) => l.channel_id))];
 
   // Convert raw channel IDs back to SendTarget objects for reuse
-  const targets: SendTarget[] = uniqueChannelIds.map(id => ({
+  const targets: SendTarget[] = uniqueChannelIds.map((id) => ({
     id,
     name: id,
     type: 'channel' as const,
@@ -263,7 +313,11 @@ async function tick(): Promise<void> {
 
       await sendPromotion(schedule.promotion, schedule);
 
-      const nextRunAt = advanceNextRunAt(schedule.frequency, schedule.next_run_at ?? new Date(), schedule.interval_minutes);
+      const nextRunAt = advanceNextRunAt(
+        schedule.frequency,
+        schedule.next_run_at ?? new Date(),
+        schedule.interval_minutes,
+      );
       await prisma.promotionSchedule.update({
         where: { id: schedule.id },
         data: {

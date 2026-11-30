@@ -19,10 +19,7 @@ export interface NumberCalledPayload {
  * Callback invoked after each number is called.
  * The WebSocket layer subscribes here to fan-out to connected clients.
  */
-export type OnNumberCalled = (
-  roundId: string,
-  payload: NumberCalledPayload,
-) => void | Promise<void>;
+export type OnNumberCalled = (roundId: string, payload: NumberCalledPayload) => void | Promise<void>;
 
 export type OnRoundVoid = (roundId: string) => void | Promise<void>;
 
@@ -73,9 +70,15 @@ export class NumberCallingEngine {
   private onRoundVoid?: OnRoundVoid;
   private onRoundStarted?: OnRoundStarted;
 
-  setOnNumberCalled(cb: OnNumberCalled): void { this.onNumberCalled = cb; }
-  setOnRoundVoid(cb: OnRoundVoid): void { this.onRoundVoid = cb; }
-  setOnRoundStarted(cb: OnRoundStarted): void { this.onRoundStarted = cb; }
+  setOnNumberCalled(cb: OnNumberCalled): void {
+    this.onNumberCalled = cb;
+  }
+  setOnRoundVoid(cb: OnRoundVoid): void {
+    this.onRoundVoid = cb;
+  }
+  setOnRoundStarted(cb: OnRoundStarted): void {
+    this.onRoundStarted = cb;
+  }
 
   /** Invalidate the grid cache for a round so next win-check re-reads from DB */
   clearGridCache(roundId: string): void {
@@ -154,7 +157,13 @@ export class NumberCallingEngine {
       if (existingCalled.length === 0) {
         const preGen = this.takePreGeneratedSequence(roundId);
         const existing = this.activeSequences.get(roundId);
-        sequence = preGen ?? existing ?? seededShuffle(Array.from({ length: 75 }, (_, i) => i + 1), roundId);
+        sequence =
+          preGen ??
+          existing ??
+          seededShuffle(
+            Array.from({ length: 75 }, (_, i) => i + 1),
+            roundId,
+          );
         this.activeSequences.set(roundId, sequence);
         sequenceIndex = 0;
         this.calledSets.set(roundId, new Set<number>());
@@ -189,9 +198,11 @@ export class NumberCallingEngine {
           });
 
           // Notify players their round is starting (non-blocking)
-          import('../bot/notifications.js').then(({ notifyRoundStarting }) => {
-            void notifyRoundStarting(roundId, Number(round.stake));
-          }).catch(() => {});
+          import('../bot/notifications.js')
+            .then(({ notifyRoundStarting }) => {
+              void notifyRoundStarting(roundId, Number(round.stake));
+            })
+            .catch(() => {});
         }
       }
 
@@ -220,12 +231,22 @@ export class NumberCallingEngine {
           // If this slot was already written (e.g. concurrent resume), skip broadcast but still check win
           const alreadyCalled = this.calledSets.get(roundId)?.has(number);
           if (alreadyCalled) {
-            console.log(`[NCE] Slot index=${sequenceIndex} number=${number} already in calledSet for round=${roundId} — skipping broadcast, checking win`);
+            console.log(
+              `[NCE] Slot index=${sequenceIndex} number=${number} already in calledSet for round=${roundId} — skipping broadcast, checking win`,
+            );
             sequenceIndex += 1;
             const stopped = await this.detectAndHandleWin(roundId, patterns);
-            if (stopped) { this.activeTimers.delete(roundId); return; }
+            if (stopped) {
+              this.activeTimers.delete(roundId);
+              return;
+            }
             const nextInterval = await this.readCallInterval();
-            this.activeTimers.set(roundId, setTimeout(() => { void callNext(); }, nextInterval));
+            this.activeTimers.set(
+              roundId,
+              setTimeout(() => {
+                void callNext();
+              }, nextInterval),
+            );
             return;
           }
 
@@ -284,13 +305,20 @@ export class NumberCallingEngine {
           }
 
           const nextInterval = await this.readCallInterval();
-          this.activeTimers.set(roundId, setTimeout(() => { void callNext(); }, nextInterval));
+          this.activeTimers.set(
+            roundId,
+            setTimeout(() => {
+              void callNext();
+            }, nextInterval),
+          );
         } catch (err) {
           consecutiveErrors += 1;
           console.error(`[NCE] Error calling number for round ${roundId} (attempt ${consecutiveErrors}):`, err);
 
           if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-            console.error(`[NCE] Round ${roundId} exceeded ${MAX_CONSECUTIVE_ERRORS} consecutive errors — triggering void`);
+            console.error(
+              `[NCE] Round ${roundId} exceeded ${MAX_CONSECUTIVE_ERRORS} consecutive errors — triggering void`,
+            );
             this.activeTimers.delete(roundId);
             try {
               await this.triggerVoid(roundId);
@@ -301,12 +329,22 @@ export class NumberCallingEngine {
           }
 
           const retryDelay = Math.min(callIntervalMs * consecutiveErrors, 30_000);
-          this.activeTimers.set(roundId, setTimeout(() => { void callNext(); }, retryDelay));
+          this.activeTimers.set(
+            roundId,
+            setTimeout(() => {
+              void callNext();
+            }, retryDelay),
+          );
         }
       };
 
       // Start immediately
-      this.activeTimers.set(roundId, setTimeout(() => { void callNext(); }, 0));
+      this.activeTimers.set(
+        roundId,
+        setTimeout(() => {
+          void callNext();
+        }, 0),
+      );
       this.activeRoundIds.add(roundId);
       this.startingRounds.delete(roundId);
     } catch (err) {
@@ -388,7 +426,7 @@ export class NumberCallingEngine {
           where: { cartela_number: { in: cartelaNumbers } },
           select: { cartela_number: true, grid: true },
         });
-        gridMap = new Map(cartelas.map((c) => [c.cartela_number, c.grid as number[]]));
+        gridMap = new Map(cartelas.map((c) => [c.cartela_number, c.grid]));
         this.gridCache.set(roundId, gridMap);
       } else {
         const missingNums = [...new Set(entries.map((e) => e.cartela_number))].filter((n) => !gridMap!.has(n));
@@ -397,7 +435,7 @@ export class NumberCallingEngine {
             where: { cartela_number: { in: missingNums } },
             select: { cartela_number: true, grid: true },
           });
-          for (const c of cartelas) gridMap.set(c.cartela_number, c.grid as number[]);
+          for (const c of cartelas) gridMap.set(c.cartela_number, c.grid);
         }
       }
 
@@ -502,9 +540,11 @@ export class NumberCallingEngine {
     }
 
     // Immediately create the next pending round for this stake
-    import('./round-scheduler.service.js').then(({ RoundScheduler }) => {
-      void RoundScheduler.ensureRoundsExist();
-    }).catch(() => {});
+    import('./round-scheduler.service.js')
+      .then(({ RoundScheduler }) => {
+        void RoundScheduler.ensureRoundsExist();
+      })
+      .catch(() => {});
   }
 
   /**

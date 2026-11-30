@@ -49,7 +49,7 @@ router.post('/web-login', webLoginRateLimiter, async (req: Request, res: Respons
 
   // Accept Ethiopian format: 09xxxxxxxx, 07xxxxxxxx, or +2519xxxxxxxx / +2517xxxxxxxx
   const normalised = phone.startsWith('+251')
-    ? '0' + phone.slice(4)   // +251911234567 → 0911234567
+    ? '0' + phone.slice(4) // +251911234567 → 0911234567
     : phone.startsWith('251')
       ? '0' + phone.slice(3) // 251911234567 → 0911234567
       : phone;
@@ -75,10 +75,7 @@ router.post('/web-login', webLoginRateLimiter, async (req: Request, res: Respons
       phone_verified: true,
       is_suspended: false,
       is_mock: false,
-      OR: [
-        { phone: normalised },
-        { phone: plus251 },
-      ],
+      OR: [{ phone: normalised }, { phone: plus251 }],
     },
     select: { id: true, phone_verified: true, username: true, telegram_id: true },
   });
@@ -88,7 +85,8 @@ router.post('/web-login', webLoginRateLimiter, async (req: Request, res: Respons
     // so we don't leak which phones are registered.
     res.status(401).json({
       error: 'PHONE_NOT_FOUND',
-      message: 'No verified account found for this phone number. Please register first via the Telegram bot @MadaBingoBot.',
+      message:
+        'No verified account found for this phone number. Please register first via the Telegram bot @MadaBingoBot.',
     });
     return;
   }
@@ -109,11 +107,7 @@ router.post('/web-login', webLoginRateLimiter, async (req: Request, res: Respons
   };
 
   if (agentRecord?.is_active) {
-    const agentToken = jwt.sign(
-      { agentId: agentRecord.id, role: 'agent' },
-      jwtSecret,
-      { expiresIn: '7d' },
-    );
+    const agentToken = jwt.sign({ agentId: agentRecord.id, role: 'agent' }, jwtSecret, { expiresIn: '7d' });
     response.agentToken = agentToken;
     response.agentId = agentRecord.id;
   }

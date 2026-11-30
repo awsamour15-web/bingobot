@@ -28,19 +28,13 @@ interface InMemoryWallet {
 
 // ─── Pure simulation functions ────────────────────────────────────────────────
 
-type ClaimResult =
-  | { success: true }
-  | { success: false; error: 'ALREADY_CLAIMED' | 'CANCELLED' };
+type ClaimResult = { success: true } | { success: false; error: 'ALREADY_CLAIMED' | 'CANCELLED' };
 
 /**
  * Pure in-memory simulation of the /txn command claim flow.
  * Mutates deposit and wallet in place (mirrors the atomic DB transaction).
  */
-function simulateClaim(
-  deposit: InMemoryPendingDeposit,
-  wallet: InMemoryWallet,
-  playerId: string,
-): ClaimResult {
+function simulateClaim(deposit: InMemoryPendingDeposit, wallet: InMemoryWallet, playerId: string): ClaimResult {
   if (deposit.status === 'claimed') {
     return { success: false, error: 'ALREADY_CLAIMED' };
   }
@@ -90,11 +84,7 @@ const smallDepositAmountArb = fc.float({
 
 const repeatCountArb = fc.integer({ min: 1, max: 10 });
 
-function makePendingDeposit(
-  id: string,
-  txNumber: string,
-  amount: number,
-): InMemoryPendingDeposit {
+function makePendingDeposit(id: string, txNumber: string, amount: number): InMemoryPendingDeposit {
   return { id, tx_number: txNumber, amount, status: 'pending', player_id: null, claimed_at: null };
 }
 
@@ -122,12 +112,12 @@ describe('Property 1 (Task 7.2): Idempotency — claiming the same tx_number N t
   it('for any amount and N ≥ 1 submissions, exactly one credit occurs and all subsequent calls return ALREADY_CLAIMED', () => {
     fc.assert(
       fc.property(
-        fc.uuid(),       // deposit id
-        fc.uuid(),       // tx_number
+        fc.uuid(), // deposit id
+        fc.uuid(), // tx_number
         depositAmountArb,
-        fc.uuid(),       // wallet id
-        fc.uuid(),       // player id
-        repeatCountArb,  // N
+        fc.uuid(), // wallet id
+        fc.uuid(), // player id
+        repeatCountArb, // N
         (depositId, txNumber, amount, walletId, playerId, N) => {
           const deposit = makePendingDeposit(depositId, txNumber, amount);
           const wallet = makeWallet(walletId);
@@ -182,8 +172,8 @@ describe('Property 2 (Task 7.3): Ledger consistency — sum of credited transact
   it('for any batch of 1–20 deposits, sum of wallet transactions equals sum of deposit amounts', () => {
     fc.assert(
       fc.property(
-        fc.uuid(),  // wallet id
-        fc.uuid(),  // player id
+        fc.uuid(), // wallet id
+        fc.uuid(), // player id
         fc.array(
           fc.record({
             id: fc.uuid(),
@@ -193,9 +183,7 @@ describe('Property 2 (Task 7.3): Ledger consistency — sum of credited transact
           { minLength: 1, maxLength: 20 },
         ),
         (walletId, playerId, depositSpecs) => {
-          const deposits = depositSpecs.map((spec) =>
-            makePendingDeposit(spec.id, spec.txNumber, spec.amount),
-          );
+          const deposits = depositSpecs.map((spec) => makePendingDeposit(spec.id, spec.txNumber, spec.amount));
           const wallet = makeWallet(walletId, 0);
 
           simulateClaimBatch(deposits, wallet, playerId);
@@ -243,13 +231,13 @@ describe('Property 3 (Task 7.4): Already-claimed tx_number always returns an alr
   it('for any already-claimed deposit, simulateClaim returns ALREADY_CLAIMED regardless of the requester', () => {
     fc.assert(
       fc.property(
-        fc.uuid(),        // deposit id
-        fc.uuid(),        // tx_number
+        fc.uuid(), // deposit id
+        fc.uuid(), // tx_number
         depositAmountArb,
-        fc.uuid(),        // original player who claimed it
-        fc.uuid(),        // wallet id
+        fc.uuid(), // original player who claimed it
+        fc.uuid(), // wallet id
         fc.float({ min: Math.fround(0), max: Math.fround(100_000), noNaN: true }), // initial balance
-        fc.string(),      // any player id attempting re-claim
+        fc.string(), // any player id attempting re-claim
         (depositId, txNumber, amount, originalPlayerId, walletId, initialBalance, resubmittingPlayerId) => {
           const deposit: InMemoryPendingDeposit = {
             id: depositId,

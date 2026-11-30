@@ -11,7 +11,7 @@ export interface CouponSchedule {
   coupon_amount: number;
   coupon_description: string;
   target_ids: string[]; // Telegram channel/group IDs or '__bot_broadcast__'
-  send_at: string;      // ISO string
+  send_at: string; // ISO string
   sent: boolean;
   auto_activate?: boolean; // if true, activate the coupon in active_coupons when the schedule fires
 }
@@ -22,7 +22,11 @@ const CHECK_INTERVAL_MS = 30_000;
 async function loadSchedules(): Promise<CouponSchedule[]> {
   const row = await prisma.systemSetting.findUnique({ where: { key: SETTING_KEY } });
   if (!row?.value) return [];
-  try { return JSON.parse(row.value as string) as CouponSchedule[]; } catch { return []; }
+  try {
+    return JSON.parse(row.value) as CouponSchedule[];
+  } catch {
+    return [];
+  }
 }
 
 async function saveSchedules(schedules: CouponSchedule[]): Promise<void> {
@@ -86,11 +90,17 @@ async function activateCouponNow(couponCode: string): Promise<void> {
   const ACTIVE_KEY = 'active_coupons';
   const row = await prisma.systemSetting.findUnique({ where: { key: ACTIVE_KEY } });
   let coupons: any[] = [];
-  try { if (row?.value) coupons = JSON.parse(row.value as string) as any[]; } catch { /* ignore */ }
+  try {
+    if (row?.value) coupons = JSON.parse(row.value) as any[];
+  } catch {
+    /* ignore */
+  }
 
   const idx = coupons.findIndex((c: any) => c.code === couponCode);
   if (idx === -1) {
-    console.warn(`[CouponScheduler] auto_activate: coupon "${couponCode}" not found in active_coupons, skipping activation`);
+    console.warn(
+      `[CouponScheduler] auto_activate: coupon "${couponCode}" not found in active_coupons, skipping activation`,
+    );
     return;
   }
 

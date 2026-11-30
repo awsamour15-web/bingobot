@@ -47,7 +47,7 @@ describe('Property 1: initData Authentication Soundness', () => {
         expect(result.id).toBe(user.id);
         expect(result.first_name).toBe(user.first_name);
       }),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 
@@ -58,16 +58,12 @@ describe('Property 1: initData Authentication Soundness', () => {
         const params = new URLSearchParams(initData);
         // Flip last two hex chars to corrupt the hash
         const originalHash = params.get('hash')!;
-        const tamperedHash =
-          originalHash.slice(0, -2) +
-          (originalHash.endsWith('ff') ? '00' : 'ff');
+        const tamperedHash = originalHash.slice(0, -2) + (originalHash.endsWith('ff') ? '00' : 'ff');
         params.set('hash', tamperedHash);
 
-        expect(() =>
-          verifyTelegramInitData(params.toString(), botToken)
-        ).toThrow(TelegramAuthError);
+        expect(() => verifyTelegramInitData(params.toString(), botToken)).toThrow(TelegramAuthError);
       }),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 
@@ -81,12 +77,10 @@ describe('Property 1: initData Authentication Soundness', () => {
         (user, botToken, wrongToken) => {
           fc.pre(botToken !== wrongToken);
           const initData = buildSignedInitData(user, botToken, nowSeconds());
-          expect(() =>
-            verifyTelegramInitData(initData, wrongToken)
-          ).toThrow(TelegramAuthError);
-        }
+          expect(() => verifyTelegramInitData(initData, wrongToken)).toThrow(TelegramAuthError);
+        },
       ),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 
@@ -100,12 +94,10 @@ describe('Property 1: initData Authentication Soundness', () => {
         (user, botToken, ageSeconds) => {
           const expiredAuthDate = nowSeconds() - ageSeconds;
           const initData = buildSignedInitData(user, botToken, expiredAuthDate);
-          expect(() =>
-            verifyTelegramInitData(initData, botToken)
-          ).toThrow(TelegramAuthError);
-        }
+          expect(() => verifyTelegramInitData(initData, botToken)).toThrow(TelegramAuthError);
+        },
       ),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 
@@ -116,35 +108,26 @@ describe('Property 1: initData Authentication Soundness', () => {
         const params = new URLSearchParams(initData);
         params.delete('hash');
 
-        expect(() =>
-          verifyTelegramInitData(params.toString(), botToken)
-        ).toThrow(TelegramAuthError);
+        expect(() => verifyTelegramInitData(params.toString(), botToken)).toThrow(TelegramAuthError);
       }),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 
   it('rejects a payload with a mutated user field', () => {
     fc.assert(
-      fc.property(
-        telegramUserArb,
-        botTokenArb,
-        fc.integer({ min: 1, max: 2_000_000_000 }),
-        (user, botToken, altId) => {
-          fc.pre(altId !== user.id);
-          const initData = buildSignedInitData(user, botToken, nowSeconds());
-          // Replace user.id in the raw string to invalidate signature
-          const params = new URLSearchParams(initData);
-          const userObj = JSON.parse(params.get('user')!) as TelegramUser;
-          userObj.id = altId;
-          params.set('user', JSON.stringify(userObj));
+      fc.property(telegramUserArb, botTokenArb, fc.integer({ min: 1, max: 2_000_000_000 }), (user, botToken, altId) => {
+        fc.pre(altId !== user.id);
+        const initData = buildSignedInitData(user, botToken, nowSeconds());
+        // Replace user.id in the raw string to invalidate signature
+        const params = new URLSearchParams(initData);
+        const userObj = JSON.parse(params.get('user')!) as TelegramUser;
+        userObj.id = altId;
+        params.set('user', JSON.stringify(userObj));
 
-          expect(() =>
-            verifyTelegramInitData(params.toString(), botToken)
-          ).toThrow(TelegramAuthError);
-        }
-      ),
-      { numRuns: 100 }
+        expect(() => verifyTelegramInitData(params.toString(), botToken)).toThrow(TelegramAuthError);
+      }),
+      { numRuns: 100 },
     );
   });
 
@@ -158,7 +141,7 @@ describe('Property 1: initData Authentication Soundness', () => {
         const result = verifyTelegramInitData(initData, botToken);
         expect(result.id).toBe(user.id);
       }),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 });
@@ -180,16 +163,14 @@ describe('Property 2: Player Upsert Idempotency', () => {
           // Simulate the deterministic key derivation that the upsert relies on.
           // The upsert uses `telegram_id` as the unique constraint key, so calling
           // it multiple times with the same value must resolve to the same record.
-          const keys = Array.from({ length: callCount }, () =>
-            derivePlayerKey(telegramId)
-          );
+          const keys = Array.from({ length: callCount }, () => derivePlayerKey(telegramId));
 
           // All derived keys must be identical
           const unique = new Set(keys);
           expect(unique.size).toBe(1);
-        }
+        },
       ),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 
@@ -200,9 +181,9 @@ describe('Property 2: Player Upsert Idempotency', () => {
         fc.integer({ min: 1_000_000_001, max: 2_000_000_000 }),
         (idA, idB) => {
           expect(derivePlayerKey(idA)).not.toBe(derivePlayerKey(idB));
-        }
+        },
       ),
-      { numRuns: 100 }
+      { numRuns: 100 },
     );
   });
 });

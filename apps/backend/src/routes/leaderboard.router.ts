@@ -27,10 +27,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     ...(whereClause && { where: whereClause }),
     _count: { id: true },
     _sum: { split_amount: true },
-    orderBy: [
-      { _count: { id: 'desc' } },
-      { _sum: { split_amount: 'desc' } },
-    ],
+    orderBy: [{ _count: { id: 'desc' } }, { _sum: { split_amount: 'desc' } }],
     take: 15,
   });
 
@@ -52,7 +49,7 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     rank: idx + 1,
     playerId: w.player_id,
     username: playerMap.get(w.player_id)?.username ?? 'Unknown',
-    wins: w._count!.id,
+    wins: w._count.id,
     totalPrize: Number(w._sum?.split_amount ?? 0),
     isCurrentPlayer: w.player_id === currentPlayerId,
   }));
@@ -65,17 +62,14 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
       ...(whereClause && { where: whereClause }),
       _count: { id: true },
       _sum: { split_amount: true },
-      orderBy: [
-        { _count: { id: 'desc' } },
-        { _sum: { split_amount: 'desc' } },
-      ],
+      orderBy: [{ _count: { id: 'desc' } }, { _sum: { split_amount: 'desc' } }],
     });
     const myIdx = allWinners.findIndex((w) => w.player_id === currentPlayerId);
     if (myIdx !== -1) {
       const me = allWinners[myIdx]!;
       currentPlayerRank = {
         rank: myIdx + 1,
-        wins: me._count!.id,
+        wins: me._count.id,
         totalPrize: Number(me._sum?.split_amount ?? 0),
       };
     }

@@ -117,9 +117,7 @@ describe('Property 6: Win Detection Soundness', () => {
         // A line through the free space that has all other cells called should win
         // Use the middle row [10,11,12,13,14]: grid[12]=0, call the others
         const middleRow = [10, 11, 12, 13, 14];
-        const calledNums = new Set<number>(
-          middleRow.filter((i) => i !== FREE_SPACE_INDEX).map((i) => grid[i] ?? 0),
-        );
+        const calledNums = new Set<number>(middleRow.filter((i) => i !== FREE_SPACE_INDEX).map((i) => grid[i] ?? 0));
         const result = checkWin(grid, calledNums);
         expect(result.won).toBe(true);
       }),
@@ -176,8 +174,8 @@ describe('Property 7: Win Claim for Watching-Only Player is Rejected', () => {
   it('any CLAIM_WIN from a watching-only entry is always rejected', () => {
     fc.assert(
       fc.property(
-        fc.uuid(),   // playerId
-        fc.uuid(),   // roundId
+        fc.uuid(), // playerId
+        fc.uuid(), // roundId
         (playerId, roundId) => {
           // isWatching = true — must always be rejected
           const result = simulateValidateClaim(true);
@@ -196,18 +194,14 @@ describe('Property 7: Win Claim for Watching-Only Player is Rejected', () => {
 
   it('a non-watching entry passes the watching-only guard', () => {
     fc.assert(
-      fc.property(
-        fc.uuid(),
-        fc.uuid(),
-        (playerId, roundId) => {
-          const result = simulateValidateClaim(false);
-          // The guard itself does not block non-watching players
-          expect(result.valid).toBe(true);
+      fc.property(fc.uuid(), fc.uuid(), (playerId, roundId) => {
+        const result = simulateValidateClaim(false);
+        // The guard itself does not block non-watching players
+        expect(result.valid).toBe(true);
 
-          void playerId;
-          void roundId;
-        },
-      ),
+        void playerId;
+        void roundId;
+      }),
       { numRuns: 100 },
     );
   });

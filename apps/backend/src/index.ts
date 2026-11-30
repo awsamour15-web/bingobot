@@ -73,29 +73,27 @@ app.set('trust proxy', 1);
 
 // ─── Security headers via helmet ─────────────────────────────────────────────
 // Applied before CORS so helmet doesn't override our manual CORS headers.
-app.use(helmet({
-  // CSP disabled — the frontend is a separate origin (Vercel/Telegram), so there
-  // is no server-rendered HTML here to protect. Enable per-route if needed.
-  contentSecurityPolicy: false,
-  // HSTS — tell browsers to use HTTPS for 1 year
-  hsts: { maxAge: 31_536_000, includeSubDomains: true },
-  // Prevent MIME-type sniffing
-  noSniff: true,
-  // Don't send X-Powered-By
-  hidePoweredBy: true,
-  // Deny framing entirely (pure API server)
-  frameguard: { action: 'deny' },
-  // XSS filter for older browsers
-  xssFilter: true,
-}));
+app.use(
+  helmet({
+    // CSP disabled — the frontend is a separate origin (Vercel/Telegram), so there
+    // is no server-rendered HTML here to protect. Enable per-route if needed.
+    contentSecurityPolicy: false,
+    // HSTS — tell browsers to use HTTPS for 1 year
+    hsts: { maxAge: 31_536_000, includeSubDomains: true },
+    // Prevent MIME-type sniffing
+    noSniff: true,
+    // Don't send X-Powered-By
+    hidePoweredBy: true,
+    // Deny framing entirely (pure API server)
+    frameguard: { action: 'deny' },
+    // XSS filter for older browsers
+    xssFilter: true,
+  }),
+);
 
 const allowedOrigins = process.env['CORS_ORIGIN']
   ? process.env['CORS_ORIGIN'].split(',').map((o) => o.trim())
-  : [
-      'https://bingobot-mini-app.vercel.app',
-      'https://bingobot-admin.vercel.app',
-      'https://madabingo-admin.pages.dev',
-    ];
+  : ['https://bingobot-mini-app.vercel.app', 'https://bingobot-admin.vercel.app', 'https://madabingo-admin.pages.dev'];
 
 // Manually set CORS headers on every response to ensure they are always present,
 // including on error responses (401, 502, etc.) that would otherwise strip them.
@@ -131,8 +129,8 @@ app.use(cookieParser());
 
 // ─── Rate limiting for sensitive admin financial operations ───────────────────
 const financialRateLimiter = rateLimit({
-  windowMs: 60 * 1000,       // 1 minute
-  max: 30,                    // 30 requests per minute per IP
+  windowMs: 60 * 1000, // 1 minute
+  max: 30, // 30 requests per minute per IP
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'TOO_MANY_REQUESTS', message: 'Rate limit exceeded. Try again shortly.' },
@@ -141,11 +139,14 @@ const financialRateLimiter = rateLimit({
 // ─── Raw body capture for Gregmorn callback signature verification ────────────
 // Must be registered on the callback path only, before the global JSON parser
 // consumes the stream. We use express.json with a verify hook on that prefix.
-app.use('/api/gregmorn/callback', express.json({
-  verify: (req: express.Request & { rawBody?: string }, _res, buf) => {
-    req.rawBody = buf.toString('utf8');
-  },
-}));
+app.use(
+  '/api/gregmorn/callback',
+  express.json({
+    verify: (req: express.Request & { rawBody?: string }, _res, buf) => {
+      req.rawBody = buf.toString('utf8');
+    },
+  }),
+);
 
 // ─── Raw body capture for AS Tech API callback signature verification ─────────
 app.use('/api/astech/callback', express.raw({ type: '*/*' }));
@@ -232,15 +233,15 @@ if (process.env['RENDER_EXTERNAL_URL'] && bot) {
   // Initialize bot and register webhook immediately (no artificial delay)
   void (async () => {
     try {
-      await bot!.init();
+      await bot.init();
       botReady = true;
       const fullUrl = `${process.env['RENDER_EXTERNAL_URL']}${webhookPath}`;
-      await bot!.api.setWebhook(fullUrl, { drop_pending_updates: false });
-      const info = await bot!.api.getMe();
+      await bot.api.setWebhook(fullUrl, { drop_pending_updates: false });
+      const info = await bot.api.getMe();
       console.log(`[Bot] 🎉 Webhook set: ${fullUrl} as @${info.username}`);
       // Drain any updates that arrived during init
       for (const update of pendingUpdates.splice(0)) {
-        bot!.handleUpdate(update as Parameters<typeof bot.handleUpdate>[0]).catch((err) => {
+        bot.handleUpdate(update as Parameters<typeof bot.handleUpdate>[0]).catch((err) => {
           console.error('[Bot] Queued update handler error:', err);
         });
       }
@@ -251,8 +252,12 @@ if (process.env['RENDER_EXTERNAL_URL'] && bot) {
 }
 
 // ─── 404 Handler (must be after all routes) ──────────────────────────────────
-app.get('/', (_req, res) => { res.sendStatus(200); });
-app.head('/', (_req, res) => { res.sendStatus(200); });
+app.get('/', (_req, res) => {
+  res.sendStatus(200);
+});
+app.head('/', (_req, res) => {
+  res.sendStatus(200);
+});
 app.use(notFoundHandler);
 
 // ─── Global Error Handler (must be last) ─────────────────────────────────────
@@ -280,9 +285,9 @@ app.get('/bot-status', requireInternalSecret, async (_req, res): Promise<void> =
       res.json({ status: 'no_bot', message: 'Bot not initialized' });
       return;
     }
-    
+
     const me = await bot.api.getMe();
-    
+
     // Try to get recent updates to test if polling is actually working
     let pollingStatus = 'unknown';
     try {
@@ -291,20 +296,20 @@ app.get('/bot-status', requireInternalSecret, async (_req, res): Promise<void> =
     } catch (pollErr: any) {
       pollingStatus = pollErr?.error_code === 409 ? 'conflict' : 'error';
     }
-    
-    res.json({ 
-      status: 'ok', 
+
+    res.json({
+      status: 'ok',
       bot_username: me.username,
       bot_id: me.id,
       polling_status: pollingStatus,
       message: 'Bot API is responsive',
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
-    res.json({ 
-      status: 'error', 
+    res.json({
+      status: 'error',
       message: error?.description || error?.message || 'Unknown error',
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     });
   }
 });
@@ -316,9 +321,9 @@ app.post('/force-restart-bot', requireInternalSecret, async (_req, res): Promise
       res.json({ status: 'no_bot', message: 'Bot not initialized' });
       return;
     }
-    
+
     console.log('[API] Force restart requested via endpoint');
-    
+
     // Try to stop current bot
     try {
       await bot.stop();
@@ -326,50 +331,52 @@ app.post('/force-restart-bot', requireInternalSecret, async (_req, res): Promise
     } catch (stopErr) {
       console.log('[API] Bot stop failed or already stopped');
     }
-    
+
     // Force clear everything
     await bot.api.deleteWebhook({ drop_pending_updates: true });
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+
     // Restart
     await bot.start({
       onStart: (info) => {
         console.log(`[API] Force restart success as @${info.username}`);
-      }
+      },
     });
-    
-    res.json({ 
-      status: 'restarted', 
+
+    res.json({
+      status: 'restarted',
       message: 'Bot force restart completed',
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     });
-    
   } catch (error: any) {
     console.error('[API] Force restart failed:', error);
-    res.json({ 
-      status: 'error', 
+    res.json({
+      status: 'error',
       message: error?.description || error?.message || 'Restart failed',
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     });
   }
 });
 
 // ─── Self-ping to prevent Render free tier from sleeping ─────────────────────
 const SELF_URL = process.env['RENDER_EXTERNAL_URL'] ?? `http://localhost:${process.env['PORT'] ?? 3000}`;
-setInterval(() => {
-  fetch(`${SELF_URL}/health`)
-    .then(() => console.log('[KeepAlive] Pinged self'))
-    .catch(() => {}); // silently ignore errors
-}, 4 * 60 * 1000); // every 4 minutes (keep Render free tier awake)
+setInterval(
+  () => {
+    fetch(`${SELF_URL}/health`)
+      .then(() => console.log('[KeepAlive] Pinged self'))
+      .catch(() => {}); // silently ignore errors
+  },
+  4 * 60 * 1000,
+); // every 4 minutes (keep Render free tier awake)
 
 // ─── Periodic memory usage logging (every 5 minutes) ─────────────────────────
 setInterval(() => {
   const mem = process.memoryUsage();
   console.log(
     `[Memory] heap=${Math.round(mem.heapUsed / 1024 / 1024)}MB/` +
-    `${Math.round(mem.heapTotal / 1024 / 1024)}MB ` +
-    `rss=${Math.round(mem.rss / 1024 / 1024)}MB ` +
-    `ext=${Math.round(mem.external / 1024 / 1024)}MB`,
+      `${Math.round(mem.heapTotal / 1024 / 1024)}MB ` +
+      `rss=${Math.round(mem.rss / 1024 / 1024)}MB ` +
+      `ext=${Math.round(mem.external / 1024 / 1024)}MB`,
   );
 }, 5 * 60_000).unref();
 
@@ -390,18 +397,17 @@ httpServer.listen(PORT, HOST, () => {
     try {
       const prismaLib = await import('./lib/prisma.js');
       const db = prismaLib.default;
-      const defaults: { key: string; value: string }[] = [
-        { key: 'crash_max_multiplier', value: '40' },
-        { key: 'house_edge_crash',     value: '15' },
-      ];
+      const defaults: { key: string; value: string }[] = [];
       for (const { key, value } of defaults) {
         await db.config.upsert({
           where: { key },
-          update: {},          // don't overwrite if already set by admin
+          update: {}, // don't overwrite if already set by admin
           create: { key, value },
         });
       }
-    } catch { /* non-fatal */ }
+    } catch {
+      /* non-fatal */
+    }
   })();
   // Start auto-round scheduler after server is up
   RoundScheduler.start();

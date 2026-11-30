@@ -11,10 +11,10 @@ const router: RouterType = Router();
 const SETTING_KEY = 'active_coupons';
 
 interface WithdrawalRequirements {
-  minDepositToday?: number;       // min deposit amount today
-  minTotalDeposit?: number;       // min total deposits ever
-  minGamesToday?: number;         // min games played today (bingo rounds + instant games)
-  minInvitations?: number;        // min referrals (invited players)
+  minDepositToday?: number; // min deposit amount today
+  minTotalDeposit?: number; // min total deposits ever
+  minGamesToday?: number; // min games played today (bingo rounds + instant games)
+  minInvitations?: number; // min referrals (invited players)
 }
 
 interface CouponDef {
@@ -29,7 +29,11 @@ interface CouponDef {
 async function loadCoupons(): Promise<CouponDef[]> {
   const setting = await prisma.systemSetting.findUnique({ where: { key: SETTING_KEY } });
   if (!setting?.value) return [];
-  try { return JSON.parse(setting.value as string) as CouponDef[]; } catch { return []; }
+  try {
+    return JSON.parse(setting.value) as CouponDef[];
+  } catch {
+    return [];
+  }
 }
 
 async function saveCoupons(coupons: CouponDef[]): Promise<void> {
@@ -51,15 +55,19 @@ router.get('/', async (_req: Request, res: Response): Promise<void> => {
     ),
   );
 
-  res.json(
-    coupons.map((c, i) => ({ ...c, usedCount: usageCounts[i] ?? 0 })),
-  );
+  res.json(coupons.map((c, i) => ({ ...c, usedCount: usageCounts[i] ?? 0 })));
 });
 
 // POST /api/admin/coupons — create a new coupon
 router.post('/', async (req: Request, res: Response): Promise<void> => {
-  const { code, amount, wallet = 'play', maxUses = null, description = '', claimRequirements } =
-    req.body as Partial<CouponDef>;
+  const {
+    code,
+    amount,
+    wallet = 'play',
+    maxUses = null,
+    description = '',
+    claimRequirements,
+  } = req.body as Partial<CouponDef>;
 
   if (!code || typeof code !== 'string' || code.trim() === '') {
     res.status(400).json({ error: 'BAD_REQUEST', message: 'code is required' });
@@ -152,19 +160,23 @@ router.post('/schedules', async (req: Request, res: Response): Promise<void> => 
     auto_activate?: boolean;
   };
   if (!coupon_code || typeof coupon_code !== 'string') {
-    res.status(400).json({ error: 'BAD_REQUEST', message: 'coupon_code is required' }); return;
+    res.status(400).json({ error: 'BAD_REQUEST', message: 'coupon_code is required' });
+    return;
   }
   if (!Array.isArray(target_ids) || target_ids.length === 0) {
-    res.status(400).json({ error: 'BAD_REQUEST', message: 'target_ids must be a non-empty array' }); return;
+    res.status(400).json({ error: 'BAD_REQUEST', message: 'target_ids must be a non-empty array' });
+    return;
   }
   if (!send_at || isNaN(Date.parse(send_at))) {
-    res.status(400).json({ error: 'BAD_REQUEST', message: 'send_at must be a valid ISO date' }); return;
+    res.status(400).json({ error: 'BAD_REQUEST', message: 'send_at must be a valid ISO date' });
+    return;
   }
   const normalized = coupon_code.trim().toUpperCase();
   const coupons = await loadCoupons();
-  const coupon = coupons.find(c => c.code === normalized);
+  const coupon = coupons.find((c) => c.code === normalized);
   if (!coupon) {
-    res.status(404).json({ error: 'NOT_FOUND', message: `Coupon "${normalized}" not found` }); return;
+    res.status(404).json({ error: 'NOT_FOUND', message: `Coupon "${normalized}" not found` });
+    return;
   }
 
   // If auto_activate is requested, mark the coupon with active_from = send_at so it's
@@ -195,9 +207,10 @@ router.post('/schedules', async (req: Request, res: Response): Promise<void> => 
 router.delete('/schedules/:id', async (req: Request, res: Response): Promise<void> => {
   const id = req.params['id'] as string;
   const schedules = await CouponScheduler.loadSchedules();
-  const filtered = schedules.filter(s => s.id !== id);
+  const filtered = schedules.filter((s) => s.id !== id);
   if (filtered.length === schedules.length) {
-    res.status(404).json({ error: 'NOT_FOUND', message: 'Schedule not found' }); return;
+    res.status(404).json({ error: 'NOT_FOUND', message: 'Schedule not found' });
+    return;
   }
   await CouponScheduler.saveSchedules(filtered);
   res.json({ success: true });

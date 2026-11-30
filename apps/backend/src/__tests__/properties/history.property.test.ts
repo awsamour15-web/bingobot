@@ -24,10 +24,7 @@ interface CalledNumberRecord {
  * Simulates the NCE persisting a called number.
  * Returns the new record that would be inserted into the DB.
  */
-function persistCalledNumber(
-  number: number,
-  sequenceIndex: number,
-): CalledNumberRecord {
+function persistCalledNumber(number: number, sequenceIndex: number): CalledNumberRecord {
   return { number, sequence_index: sequenceIndex };
 }
 
@@ -47,9 +44,7 @@ function readFromDb(records: CalledNumberRecord[]): CalledNumberRecord[] {
  */
 const roundSequenceArb: fc.Arbitrary<number[]> = fc
   .integer({ min: 1, max: 75 })
-  .chain((length) =>
-    fc.constant(shuffle(Array.from({ length: 75 }, (_, i) => i + 1)).slice(0, length)),
-  );
+  .chain((length) => fc.constant(shuffle(Array.from({ length: 75 }, (_, i) => i + 1)).slice(0, length)));
 
 // ─── Property 12: Game History Ordering Invariant ────────────────────────────
 
@@ -141,16 +136,12 @@ describe('Property 12: Game History Ordering Invariant', () => {
 
   it('a single-entry history is trivially sorted', () => {
     fc.assert(
-      fc.property(
-        fc.uuidV(4),
-        fc.integer({ min: 0, max: 2_000_000_000_000 }),
-        (roundId, endedAtMs) => {
-          const entries: HistoryEntryModel[] = [{ roundId, endedAt: new Date(endedAtMs) }];
-          const sorted = sortHistoryEntries(entries);
-          expect(sorted.length).toBe(1);
-          expect(sorted[0]!.roundId).toBe(roundId);
-        },
-      ),
+      fc.property(fc.uuidV(4), fc.integer({ min: 0, max: 2_000_000_000_000 }), (roundId, endedAtMs) => {
+        const entries: HistoryEntryModel[] = [{ roundId, endedAt: new Date(endedAtMs) }];
+        const sorted = sortHistoryEntries(entries);
+        expect(sorted.length).toBe(1);
+        expect(sorted[0]!.roundId).toBe(roundId);
+      }),
       { numRuns: 100 },
     );
   });
@@ -163,8 +154,8 @@ describe('Property 13: Called Numbers Round-Trip Persistence', () => {
     fc.assert(
       fc.property(roundSequenceArb, (broadcastSequence) => {
         // Simulate NCE persisting each number as it is called
-        const dbRecords: CalledNumberRecord[] = broadcastSequence.map(
-          (number, index) => persistCalledNumber(number, index),
+        const dbRecords: CalledNumberRecord[] = broadcastSequence.map((number, index) =>
+          persistCalledNumber(number, index),
         );
 
         // Simulate reading back from DB (sorted by sequence_index)
@@ -181,8 +172,8 @@ describe('Property 13: Called Numbers Round-Trip Persistence', () => {
   it('sequence_index values form a contiguous range from 0 with no gaps', () => {
     fc.assert(
       fc.property(roundSequenceArb, (broadcastSequence) => {
-        const dbRecords: CalledNumberRecord[] = broadcastSequence.map(
-          (number, index) => persistCalledNumber(number, index),
+        const dbRecords: CalledNumberRecord[] = broadcastSequence.map((number, index) =>
+          persistCalledNumber(number, index),
         );
 
         const fromDb = readFromDb(dbRecords);
@@ -199,8 +190,8 @@ describe('Property 13: Called Numbers Round-Trip Persistence', () => {
   it('no duplicate numbers exist in the persisted sequence', () => {
     fc.assert(
       fc.property(roundSequenceArb, (broadcastSequence) => {
-        const dbRecords: CalledNumberRecord[] = broadcastSequence.map(
-          (number, index) => persistCalledNumber(number, index),
+        const dbRecords: CalledNumberRecord[] = broadcastSequence.map((number, index) =>
+          persistCalledNumber(number, index),
         );
 
         const numbers = dbRecords.map((r) => r.number);
@@ -216,8 +207,8 @@ describe('Property 13: Called Numbers Round-Trip Persistence', () => {
   it('all persisted numbers are within the valid 1–75 range', () => {
     fc.assert(
       fc.property(roundSequenceArb, (broadcastSequence) => {
-        const dbRecords: CalledNumberRecord[] = broadcastSequence.map(
-          (number, index) => persistCalledNumber(number, index),
+        const dbRecords: CalledNumberRecord[] = broadcastSequence.map((number, index) =>
+          persistCalledNumber(number, index),
         );
 
         for (const record of dbRecords) {

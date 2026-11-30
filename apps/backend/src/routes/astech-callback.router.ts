@@ -23,22 +23,22 @@ const router: RouterType = Router();
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface CallbackPayload {
-  cmd:            string;
+  cmd: string;
   // AS Tech sends every field in both snake_case and camelCase
-  user_login?:    string;
-  login?:         string;
-  currency?:      string;
-  game_id?:       string;
-  gameId?:        string;
-  session_id?:    string;
-  sessionid?:     string;
-  bet?:           number;
-  win?:           number;
-  amount?:        number;   // win - bet (pre-computed by AS Tech)
+  user_login?: string;
+  login?: string;
+  currency?: string;
+  game_id?: string;
+  gameId?: string;
+  session_id?: string;
+  sessionid?: string;
+  bet?: number;
+  win?: number;
+  amount?: number; // win - bet (pre-computed by AS Tech)
   transaction_id?: string;
-  transactionId?:  string;
-  round_id?:      string;
-  roundId?:       string;
+  transactionId?: string;
+  round_id?: string;
+  roundId?: string;
   round_finished?: boolean;
 }
 
@@ -46,15 +46,15 @@ interface CallbackPayload {
 
 function ok(res: Response, cash: number): void {
   res.status(200).json({
-    status:  'success',
-    error:   '',
+    status: 'success',
+    error: '',
     content: { cash: cash.toFixed(2) },
   });
 }
 
 function fail(res: Response, error: string, cash?: number): void {
   res.status(200).json({
-    status:  'fail',
+    status: 'fail',
     error,
     content: cash !== undefined ? { cash: cash.toFixed(2) } : null,
   });
@@ -71,7 +71,7 @@ async function getBalance(playerId: string): Promise<number> {
 /** Find player by their AS Tech login (= our internal player UUID). */
 async function findPlayer(login: string) {
   return prisma.player.findUnique({
-    where:  { id: login },
+    where: { id: login },
     select: { id: true, username: true, is_suspended: true },
   });
 }
@@ -112,14 +112,14 @@ router.post(
       return;
     }
 
-    const cmd      = (p.cmd ?? '').trim();
-    const login    = (p.user_login ?? p.login ?? '').trim();
-    const txId     = (p.transaction_id ?? p.transactionId ?? '').trim();
-    const roundId  = (p.round_id ?? p.roundId ?? '').trim();
-    const gameId   = (p.game_id ?? p.gameId ?? '').trim();
+    const cmd = (p.cmd ?? '').trim();
+    const login = (p.user_login ?? p.login ?? '').trim();
+    const txId = (p.transaction_id ?? p.transactionId ?? '').trim();
+    const roundId = (p.round_id ?? p.roundId ?? '').trim();
+    const gameId = (p.game_id ?? p.gameId ?? '').trim();
     const sessionId = (p.session_id ?? p.sessionid ?? '').trim();
-    const bet      = Math.max(0, Number(p.bet ?? 0));
-    const win      = Math.max(0, Number(p.win ?? 0));
+    const bet = Math.max(0, Number(p.bet ?? 0));
+    const win = Math.max(0, Number(p.win ?? 0));
 
     if (!login) {
       fail(res, 'user_login required');
@@ -179,15 +179,15 @@ router.post(
             });
             await tx.wallet.update({
               where: { id: wallet.id },
-              data:  { balance: { decrement: bet } },
+              data: { balance: { decrement: bet } },
             });
             await tx.transaction.create({
               data: {
-                wallet_id:    wallet.id,
-                type:         TxType.ext_game_bet,
-                amount:       bet,
+                wallet_id: wallet.id,
+                type: TxType.ext_game_bet,
+                amount: bet,
                 reference_id: txId,
-                note:         `ASTech bet round=${roundId}`,
+                note: `ASTech bet round=${roundId}`,
               },
             });
           }
@@ -199,15 +199,15 @@ router.post(
             });
             await tx.wallet.update({
               where: { id: wallet.id },
-              data:  { balance: { increment: win } },
+              data: { balance: { increment: win } },
             });
             await tx.transaction.create({
               data: {
-                wallet_id:    wallet.id,
-                type:         TxType.ext_game_win,
-                amount:       win,
+                wallet_id: wallet.id,
+                type: TxType.ext_game_win,
+                amount: win,
                 reference_id: txId,
-                note:         `ASTech win round=${roundId}`,
+                note: `ASTech win round=${roundId}`,
               },
             });
           }
@@ -219,16 +219,16 @@ router.post(
         await prisma.asTechTransaction.create({
           data: {
             transaction_id: txId,
-            session_id:     sessionId,
-            player_id:      player.id,
-            player_login:   login,
-            cmd:            'writeBet',
-            bet:            bet,
-            win:            win,
+            session_id: sessionId,
+            player_id: player.id,
+            player_login: login,
+            cmd: 'writeBet',
+            bet: bet,
+            win: win,
             balance_before: balance,
-            balance_after:  newBalance,
-            game_id:        gameId || null,
-            round_id:       roundId || null,
+            balance_after: newBalance,
+            game_id: gameId || null,
+            round_id: roundId || null,
           },
         });
 
@@ -284,15 +284,15 @@ router.post(
           });
           await tx.wallet.update({
             where: { id: wallet.id },
-            data:  { balance: { increment: delta } },
+            data: { balance: { increment: delta } },
           });
           await tx.transaction.create({
             data: {
-              wallet_id:    wallet.id,
-              type:         TxType.ext_game_rollback,
-              amount:       Math.abs(delta),
+              wallet_id: wallet.id,
+              type: TxType.ext_game_rollback,
+              amount: Math.abs(delta),
               reference_id: rollbackTxId,
-              note:         `ASTech rollback of txId=${txId}`,
+              note: `ASTech rollback of txId=${txId}`,
             },
           });
         });
@@ -302,16 +302,16 @@ router.post(
         await prisma.asTechTransaction.create({
           data: {
             transaction_id: rollbackTxId,
-            session_id:     original.session_id,
-            player_id:      player.id,
-            player_login:   login,
-            cmd:            'rollback',
-            bet:            0,
-            win:            0,
+            session_id: original.session_id,
+            player_id: player.id,
+            player_login: login,
+            cmd: 'rollback',
+            bet: 0,
+            win: 0,
             balance_before: balance,
-            balance_after:  newBalance,
-            game_id:        original.game_id,
-            round_id:       original.round_id,
+            balance_after: newBalance,
+            game_id: original.game_id,
+            round_id: original.round_id,
           },
         });
 

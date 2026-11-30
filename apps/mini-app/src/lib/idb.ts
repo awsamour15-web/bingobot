@@ -20,16 +20,15 @@ function openDB(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('cartelas')) db.createObjectStore('cartelas');
     };
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => { dbPromise = null; reject(req.error); };
+    req.onerror = () => {
+      dbPromise = null;
+      reject(req.error);
+    };
   });
   return dbPromise;
 }
 
-function tx(
-  db: IDBDatabase,
-  store: string,
-  mode: IDBTransactionMode,
-): IDBObjectStore {
+function tx(db: IDBDatabase, store: string, mode: IDBTransactionMode): IDBObjectStore {
   return db.transaction(store, mode).objectStore(store);
 }
 

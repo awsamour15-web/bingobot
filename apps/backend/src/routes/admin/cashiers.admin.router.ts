@@ -7,7 +7,7 @@ import prisma from '../../lib/prisma.js';
 const router: RouterType = Router();
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const byId = (id: string) => ({ id } as unknown as any);
+const byId = (id: string) => ({ id }) as unknown as any;
 
 // GET / — list all cashiers
 router.get('/', async (_req: Request, res: Response): Promise<void> => {

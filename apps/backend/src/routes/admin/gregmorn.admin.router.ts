@@ -7,12 +7,7 @@
 
 import { Router, type Request, type Response, type Router as RouterType } from 'express';
 import prisma from '../../lib/prisma.js';
-import {
-  getGameCatalog,
-  openGame,
-  GREGMORN_CURRENCY,
-  GREGMORN_USER_ID,
-} from '../../services/gregmorn.service.js';
+import { getGameCatalog, openGame, GREGMORN_CURRENCY, GREGMORN_USER_ID } from '../../services/gregmorn.service.js';
 
 const router: RouterType = Router();
 

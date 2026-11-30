@@ -6,7 +6,6 @@
  *
  * What it deletes (older than DAYS_TO_KEEP):
  *  - completed/cancelled/void game rounds + their entries, called numbers, winners
- *  - crash/keno/slot/plinko/royal_drop bets from old rounds
  *  - gregmorn sessions + transactions
  *  - promotion logs
  *  - deposit attempts
@@ -54,8 +53,7 @@ async function printSizes(label) {
   console.log(`\n📊 Table sizes ${label}:`);
   const tables = [
     'transactions', 'round_entries', 'called_numbers', 'game_rounds',
-    'crash_bets', 'crash_rounds', 'slot_spins', 'keno_bets', 'keno_rounds',
-    'plinko_bets', 'royal_drop_bets', 'gregmorn_transactions', 'gregmorn_sessions',
+    'gregmorn_transactions', 'gregmorn_sessions',
     'promotion_logs', 'deposit_attempts', 'cartela_reservations', 'round_winners'
   ];
   for (const t of tables) {
@@ -100,67 +98,7 @@ async function cleanup() {
   });
   console.log(`✓ Gregmorn sessions:                  ${gregSessions.count} deleted`);
 
-  // 5. Mini-game bets (standalone, not linked to rounds)
-  const slotSpins = await prisma.slotSpin.deleteMany({
-    where: { created_at: { lt: cutoff } }
-  });
-  console.log(`✓ Slot spins:                         ${slotSpins.count} deleted`);
-
-  const plinkoBets = await prisma.plinkoBet.deleteMany({
-    where: { created_at: { lt: cutoff } }
-  });
-  console.log(`✓ Plinko bets:                        ${plinkoBets.count} deleted`);
-
-  const royalDropBets = await prisma.royalDropBet.deleteMany({
-    where: { created_at: { lt: cutoff } }
-  });
-  console.log(`✓ Royal drop bets:                    ${royalDropBets.count} deleted`);
-
-  // 6. Old crash rounds + bets (only completed/crashed)
-  const oldCrashRounds = await prisma.crashRound.findMany({
-    where: {
-      status: 'crashed',
-      created_at: { lt: cutoff }
-    },
-    select: { id: true }
-  });
-  if (oldCrashRounds.length > 0) {
-    const crashRoundIds = oldCrashRounds.map(r => r.id);
-    const crashBets = await prisma.crashBet.deleteMany({
-      where: { round_id: { in: crashRoundIds } }
-    });
-    console.log(`✓ Crash bets:                         ${crashBets.count} deleted`);
-    const crashRounds = await prisma.crashRound.deleteMany({
-      where: { id: { in: crashRoundIds } }
-    });
-    console.log(`✓ Crash rounds:                       ${crashRounds.count} deleted`);
-  } else {
-    console.log(`✓ Crash bets/rounds:                  0 deleted`);
-  }
-
-  // 7. Old keno rounds + bets (only finished)
-  const oldKenoRounds = await prisma.kenoRound.findMany({
-    where: {
-      status: 'finished',
-      created_at: { lt: cutoff }
-    },
-    select: { id: true }
-  });
-  if (oldKenoRounds.length > 0) {
-    const kenoRoundIds = oldKenoRounds.map(r => r.id);
-    const kenoBets = await prisma.kenoBet.deleteMany({
-      where: { round_id: { in: kenoRoundIds } }
-    });
-    console.log(`✓ Keno bets:                          ${kenoBets.count} deleted`);
-    const kenoRounds = await prisma.kenoRound.deleteMany({
-      where: { id: { in: kenoRoundIds } }
-    });
-    console.log(`✓ Keno rounds:                        ${kenoRounds.count} deleted`);
-  } else {
-    console.log(`✓ Keno bets/rounds:                   0 deleted`);
-  }
-
-  // 8. Old bingo game rounds (completed/cancelled/void) + children
+  // 5. Old bingo game rounds (completed/cancelled/void) + children
   const oldBingoRounds = await prisma.gameRound.findMany({
     where: {
       status: { in: ['completed', 'cancelled', 'void'] },

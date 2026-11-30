@@ -25,10 +25,7 @@ function LoadingScreen() {
 
 // ─── Error boundary ───────────────────────────────────────────────────────────
 
-class ErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  { error: Error | null }
-> {
+class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
   constructor(props: { children: React.ReactNode }) {
     super(props);
     this.state = { error: null };
@@ -61,18 +58,35 @@ class ErrorBoundary extends React.Component<
       }
 
       return (
-        <div style={{
-          minHeight: '100dvh', background: '#0c0a1e', color: '#f87171',
-          display: 'flex', flexDirection: 'column', alignItems: 'center',
-          justifyContent: 'center', padding: 24, fontFamily: 'monospace',
-        }}>
+        <div
+          style={{
+            minHeight: '100dvh',
+            background: '#0c0a1e',
+            color: '#f87171',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+            fontFamily: 'monospace',
+          }}
+        >
           <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 12 }}>App Error</div>
           <div style={{ fontSize: 12, color: '#94a3b8', wordBreak: 'break-all', textAlign: 'center' }}>
             {this.state.error.message}
           </div>
           <button
-            onClick={() => window.location.href = '/'}
-            style={{ marginTop: 20, padding: '10px 24px', background: '#7c3aed', color: '#fff', border: 'none', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}
+            onClick={() => (window.location.href = '/')}
+            style={{
+              marginTop: 20,
+              padding: '10px 24px',
+              background: '#7c3aed',
+              color: '#fff',
+              border: 'none',
+              borderRadius: 8,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
           >
             Go Home
           </button>
@@ -88,7 +102,7 @@ class ErrorBoundary extends React.Component<
 const FULLSCREEN_ROUTES = ['/cartela', '/game', '/bingo', '/cashier'];
 
 function isFullscreenRoute(pathname: string) {
-  return FULLSCREEN_ROUTES.some(r => pathname.includes(r));
+  return FULLSCREEN_ROUTES.some((r) => pathname.includes(r));
 }
 
 function BottomNav() {
@@ -96,10 +110,10 @@ function BottomNav() {
   if (isFullscreenRoute(location.pathname)) return null;
 
   const tabs = [
-    { to: '/',        icon: '🎮', label: 'Play'    },
-    { to: '/wallet',  icon: '💎', label: 'Wallet'  },
+    { to: '/', icon: '🎮', label: 'Play' },
+    { to: '/wallet', icon: '💎', label: 'Wallet' },
     { to: '/history', icon: '📜', label: 'History' },
-    { to: '/rank',    icon: '🏆', label: 'Rank'    },
+    { to: '/rank', icon: '🏆', label: 'Rank' },
     { to: '/profile', icon: '👤', label: 'Profile' },
   ];
 
@@ -190,11 +204,7 @@ function BottomNav() {
             const isActive = tab.to === '/' ? location.pathname === '/' : location.pathname.startsWith(tab.to);
 
             return (
-              <NavLink
-                key={tab.to}
-                to={tab.to}
-                className={`fb-bottom-tab${isActive ? ' active' : ''}`}
-              >
+              <NavLink key={tab.to} to={tab.to} className={`fb-bottom-tab${isActive ? ' active' : ''}`}>
                 <span className="fb-bottom-icon" aria-hidden="true">
                   <span className="fb-active-dot" />
                   {tab.icon}
@@ -228,7 +238,9 @@ function shouldShowSpin(): boolean {
 function markSpinShown(): void {
   try {
     localStorage.setItem(SPIN_STORAGE_KEY, getTodayUtc3());
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 // ─── App ─────────────────────────────────────────────────────────────────────
@@ -258,7 +270,10 @@ function AppInner() {
   }
 
   return (
-    <div className="app-surface" style={{ paddingBottom: isSubPage ? 0 : 'calc(60px + env(safe-area-inset-bottom))', minHeight: '100dvh' }}>
+    <div
+      className="app-surface"
+      style={{ paddingBottom: isSubPage ? 0 : 'calc(60px + env(safe-area-inset-bottom))', minHeight: '100dvh' }}
+    >
       <Suspense fallback={<LoadingScreen />}>
         <Routes>
           <Route path="/" element={<GameScreen />} />

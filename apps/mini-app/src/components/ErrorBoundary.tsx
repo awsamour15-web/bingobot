@@ -58,9 +58,7 @@ export class ErrorBoundary extends Component<Props, State> {
         >
           <div style={{ fontSize: 64 }}>⚠️</div>
           <div>
-            <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8, color: '#f87171' }}>
-              Something went wrong
-            </div>
+            <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8, color: '#f87171' }}>Something went wrong</div>
             <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.55)', marginBottom: 20 }}>
               {this.state.error.message}
             </div>

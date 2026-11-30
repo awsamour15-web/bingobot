@@ -14,7 +14,6 @@ import { parseIncomingPaymentSms, parseIncomingTelebirrSms } from '../../routes/
 // ─── 1. Multi-bank SMS Parser ─────────────────────────────────────────────────
 
 describe('parseIncomingPaymentSms() — all banks', () => {
-
   // ── Telebirr ─────────────────────────────────────────────────────────────
 
   describe('Telebirr', () => {
@@ -30,9 +29,7 @@ describe('parseIncomingPaymentSms() — all banks', () => {
     });
 
     it('English older format', () => {
-      const r = parseIncomingPaymentSms(
-        'Telebirr: ETB 500.00 received from 0922345678. Transaction No: ABC1234567.',
-      );
+      const r = parseIncomingPaymentSms('Telebirr: ETB 500.00 received from 0922345678. Transaction No: ABC1234567.');
       expect(r?.bank).toBe('telebirr');
       expect(r?.amount).toBe(500);
       expect(r?.senderPhone).toBe('0922345678');
@@ -40,9 +37,7 @@ describe('parseIncomingPaymentSms() — all banks', () => {
     });
 
     it('Amharic format', () => {
-      const r = parseIncomingPaymentSms(
-        'ከ 0911234567 ETB 250.00 ተቀብለዋል። Ref: DHD8R7PFDQ',
-      );
+      const r = parseIncomingPaymentSms('ከ 0911234567 ETB 250.00 ተቀብለዋል። Ref: DHD8R7PFDQ');
       expect(r?.bank).toBe('telebirr');
       expect(r?.amount).toBe(250);
       expect(r?.senderPhone).toBe('0911234567');
@@ -50,39 +45,29 @@ describe('parseIncomingPaymentSms() — all banks', () => {
     });
 
     it('Amharic amount-first', () => {
-      const r = parseIncomingPaymentSms(
-        '250.00 ብር ከ 0911234567 ተቀብለዋል። ቁጥር DHD8R7PFDQ',
-      );
+      const r = parseIncomingPaymentSms('250.00 ብር ከ 0911234567 ተቀብለዋል። ቁጥር DHD8R7PFDQ');
       expect(r?.amount).toBe(250);
       expect(r?.txNumber).toBe('DHD8R7PFDQ');
     });
 
     it('Amharic with የሂሳብ tx reference', () => {
-      const r = parseIncomingPaymentSms(
-        'ከ 0911234567 250.00 ብር ተቀብለዋል። የሂሳብ እንቅስቃሴ ቁጥርዎ DHC8QENUF0 ነዉ።',
-      );
+      const r = parseIncomingPaymentSms('ከ 0911234567 250.00 ብር ተቀብለዋል። የሂሳብ እንቅስቃሴ ቁጥርዎ DHC8QENUF0 ነዉ።');
       expect(r?.amount).toBe(250);
       expect(r?.txNumber).toBe('DHC8QENUF0');
     });
 
     it('comma-formatted amount ETB 1,250.00', () => {
-      const r = parseIncomingPaymentSms(
-        'You have received ETB 1,250.00 from 0911234567. Ref: DHD8R7PFDQ.',
-      );
+      const r = parseIncomingPaymentSms('You have received ETB 1,250.00 from 0911234567. Ref: DHD8R7PFDQ.');
       expect(r?.amount).toBe(1250);
     });
 
     it('+251 international sender phone', () => {
-      const r = parseIncomingPaymentSms(
-        'You have received ETB 300.00 from +251911234567. Ref: REF1234567.',
-      );
+      const r = parseIncomingPaymentSms('You have received ETB 300.00 from +251911234567. Ref: REF1234567.');
       expect(r?.senderPhone).toBe('+251911234567');
     });
 
     it('07xxxxxxxx sender phone', () => {
-      const r = parseIncomingPaymentSms(
-        'You have received ETB 75.00 from 0712345678. Ref: REF7654321X.',
-      );
+      const r = parseIncomingPaymentSms('You have received ETB 75.00 from 0712345678. Ref: REF7654321X.');
       expect(r?.senderPhone).toBe('0712345678');
     });
 
@@ -134,9 +119,9 @@ describe('parseIncomingPaymentSms() — all banks', () => {
     it('real CBE received SMS with receipt URL as tx reference', () => {
       const r = parseIncomingPaymentSms(
         'Dear Abebe Zewedu W/amanueal You have received ETB 1,500.00 from account 1**9285 ' +
-        '(Elfaz Tsegaye Dino) to your account 1**3878. Your current balance is ETB2,263.96. ' +
-        'Thanks for Banking with CBE. https://mbreciept.cbe.com.et/v2-hfHCxH9dh3e3S5qZNMbt ' +
-        'for feedback: https://forms.gle/kGNGQpG3mQCCk3iD6',
+          '(Elfaz Tsegaye Dino) to your account 1**3878. Your current balance is ETB2,263.96. ' +
+          'Thanks for Banking with CBE. https://mbreciept.cbe.com.et/v2-hfHCxH9dh3e3S5qZNMbt ' +
+          'for feedback: https://forms.gle/kGNGQpG3mQCCk3iD6',
       );
       expect(r).not.toBeNull();
       expect(r?.bank).toBe('cbe');
@@ -152,9 +137,7 @@ describe('parseIncomingPaymentSms() — all banks', () => {
 
   describe('BOA (Bank of Abyssinia)', () => {
     it('credited format', () => {
-      const r = parseIncomingPaymentSms(
-        'ETB 200.00 has been credited to your BOA account. Ref: BOA2026ABCDEF',
-      );
+      const r = parseIncomingPaymentSms('ETB 200.00 has been credited to your BOA account. Ref: BOA2026ABCDEF');
       expect(r).not.toBeNull();
       expect(r?.bank).toBe('boa');
       expect(r?.amount).toBe(200);
@@ -162,9 +145,7 @@ describe('parseIncomingPaymentSms() — all banks', () => {
     });
 
     it('received format', () => {
-      const r = parseIncomingPaymentSms(
-        'Dear BOA Customer, you have received ETB 350.00. Reference: BOA2026XYZ789',
-      );
+      const r = parseIncomingPaymentSms('Dear BOA Customer, you have received ETB 350.00. Reference: BOA2026XYZ789');
       expect(r?.bank).toBe('boa');
       expect(r?.amount).toBe(350);
       expect(r?.txNumber).toBe('BOA2026XYZ789');
@@ -175,9 +156,7 @@ describe('parseIncomingPaymentSms() — all banks', () => {
 
   describe('Dashen Bank', () => {
     it('credited format', () => {
-      const r = parseIncomingPaymentSms(
-        'ETB 300.00 credited to your account. Transaction Ref: DB20260112345',
-      );
+      const r = parseIncomingPaymentSms('ETB 300.00 credited to your account. Transaction Ref: DB20260112345');
       expect(r).not.toBeNull();
       expect(r?.bank).toBe('dashen');
       expect(r?.amount).toBe(300);
@@ -185,9 +164,7 @@ describe('parseIncomingPaymentSms() — all banks', () => {
     });
 
     it('received format with sender phone', () => {
-      const r = parseIncomingPaymentSms(
-        'Dashen: You have received ETB 400.00 from 0911234567. Ref: DB20260198765',
-      );
+      const r = parseIncomingPaymentSms('Dashen: You have received ETB 400.00 from 0911234567. Ref: DB20260198765');
       expect(r?.bank).toBe('dashen');
       expect(r?.amount).toBe(400);
       expect(r?.senderPhone).toBe('0911234567');
@@ -199,9 +176,7 @@ describe('parseIncomingPaymentSms() — all banks', () => {
 
   describe('CBE Birr', () => {
     it('received format with phone and receipt number', () => {
-      const r = parseIncomingPaymentSms(
-        'ETB 150.00 received from 0912345678. Receipt No: CB20260512345',
-      );
+      const r = parseIncomingPaymentSms('ETB 150.00 received from 0912345678. Receipt No: CB20260512345');
       expect(r).not.toBeNull();
       expect(r?.bank).toBe('cbebirr');
       expect(r?.amount).toBe(150);
@@ -273,9 +248,7 @@ describe('parseIncomingTelebirrSms() backward compat', () => {
   });
 
   it('returns null for CBE SMS (no sender phone)', () => {
-    const r = parseIncomingTelebirrSms(
-      'ETB 500.00 credited to your account. Ref No: FT26123456789',
-    );
+    const r = parseIncomingTelebirrSms('ETB 500.00 credited to your account. Ref No: FT26123456789');
     expect(r).toBeNull();
   });
 });

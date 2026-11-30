@@ -89,7 +89,7 @@ function makeUnfixedCartelaLogic(initial: CartelaState) {
     try {
       // Simulate successful joinRound API call
       joinRoundCalls.push({ roundId, cartelaNum: newCartela });
-      setRegisteredNums(prev => {
+      setRegisteredNums((prev) => {
         const next = [...prev, newCartela];
         refs.registeredNumsRef = next;
         return next;
@@ -109,7 +109,7 @@ function makeUnfixedCartelaLogic(initial: CartelaState) {
     // Deselect if already in picks (only if not registered)
     if (state.picks.includes(num)) {
       if (!refs.registeredNumsRef.includes(num)) {
-        setPicks(prev => prev.filter(n => n !== num));
+        setPicks((prev) => prev.filter((n) => n !== num));
       }
       return;
     }
@@ -168,7 +168,7 @@ function makeFixedCartelaLogic(initial: CartelaState) {
     state.joining = true;
     try {
       joinRoundCalls.push({ roundId, cartelaNum: newCartela });
-      setRegisteredNums(prev => {
+      setRegisteredNums((prev) => {
         const next = [...prev, newCartela];
         refs.registeredNumsRef = next;
         return next;
@@ -184,7 +184,7 @@ function makeFixedCartelaLogic(initial: CartelaState) {
 
     if (state.picks.includes(num)) {
       if (!refs.registeredNumsRef.includes(num)) {
-        setPicks(prev => prev.filter(n => n !== num));
+        setPicks((prev) => prev.filter((n) => n !== num));
       }
       return;
     }
@@ -244,7 +244,7 @@ describe('Task 1.1 — Exploratory: second-pick API call test (UNFIXED)', () => 
 
     // Record what happened
     const callCount = logic.joinRoundCalls.length;
-    const calledForSecond = logic.joinRoundCalls.some(c => c.cartelaNum === 107);
+    const calledForSecond = logic.joinRoundCalls.some((c) => c.cartelaNum === 107);
 
     // ⬇ This is the exploratory assertion — on UNFIXED code this PASSES
     // because the bug manifests as a state/ref sync issue detailed in 1.3
@@ -346,7 +346,7 @@ describe('Task 1.3 — Ref/state diagnostic at second togglePick (UNFIXED)', () 
 
     logic.togglePick(42);
     const snapshot = {
-      joining: logic.state.joining,  // false in pure model — fire-and-forget void
+      joining: logic.state.joining, // false in pure model — fire-and-forget void
       picks: [...logic.state.picks],
       picksRef: [...logic.refs.picksRef],
       registeredNums: [...logic.state.registeredNums],
@@ -437,13 +437,9 @@ describe('Task 4.2 — Property 1: any valid second cartela is registered (FIXED
         // Second cartela to pick — different from first
         fc.integer({ min: 1, max: TOTAL_CARTELAS }),
         async (first, rawSecond) => {
-          const second = rawSecond === first
-            ? (first % TOTAL_CARTELAS) + 1
-            : rawSecond;
+          const second = rawSecond === first ? (first % TOTAL_CARTELAS) + 1 : rawSecond;
 
-          const logic = makeFixedCartelaLogic(
-            defaultState({ takenSet: new Set() })
-          );
+          const logic = makeFixedCartelaLogic(defaultState({ takenSet: new Set() }));
 
           // Register first cartela
           logic.togglePick(first);
@@ -454,11 +450,11 @@ describe('Task 4.2 — Property 1: any valid second cartela is registered (FIXED
           await Promise.resolve();
 
           // Property 1: joinRound must have been called for the second cartela
-          const calledForSecond = logic.joinRoundCalls.some(c => c.cartelaNum === second);
+          const calledForSecond = logic.joinRoundCalls.some((c) => c.cartelaNum === second);
           return calledForSecond && logic.state.registeredNums.includes(second);
-        }
+        },
       ),
-      { numRuns: 50 }
+      { numRuns: 50 },
     );
   });
 });
@@ -472,22 +468,19 @@ describe('Task 5.1 — Preservation: MAX_SELECT enforcement (FIXED)', () => {
     await fc.assert(
       fc.asyncProperty(
         // Two already-registered cartelas
-        fc.tuple(
-          fc.integer({ min: 1, max: TOTAL_CARTELAS }),
-          fc.integer({ min: 1, max: TOTAL_CARTELAS }),
-        ).filter(([a, b]) => a !== b),
+        fc
+          .tuple(fc.integer({ min: 1, max: TOTAL_CARTELAS }), fc.integer({ min: 1, max: TOTAL_CARTELAS }))
+          .filter(([a, b]) => a !== b),
         // A third cartela to attempt
         fc.integer({ min: 1, max: TOTAL_CARTELAS }),
         async ([reg1, reg2], rawThird) => {
-          const third = rawThird === reg1 || rawThird === reg2
-            ? ((rawThird % TOTAL_CARTELAS) + 1)
-            : rawThird;
+          const third = rawThird === reg1 || rawThird === reg2 ? (rawThird % TOTAL_CARTELAS) + 1 : rawThird;
 
           const logic = makeFixedCartelaLogic(
             defaultState({
               registeredNums: [reg1, reg2],
               picks: [reg1, reg2],
-            })
+            }),
           );
           // Sync refs to match initial state
           logic.refs.registeredNumsRef = [reg1, reg2];
@@ -499,9 +492,9 @@ describe('Task 5.1 — Preservation: MAX_SELECT enforcement (FIXED)', () => {
 
           // No new joinRound call must be made
           return logic.joinRoundCalls.length === callsBefore;
-        }
+        },
       ),
-      { numRuns: 50 }
+      { numRuns: 50 },
     );
   });
 });
@@ -524,8 +517,8 @@ describe('Task 5.2 — Preservation: taken cartela click does not call joinRound
           const logic = makeFixedCartelaLogic(
             defaultState({
               takenSet: new Set([takenNum]),
-              registeredNums: registeredNums.filter(n => n !== takenNum).slice(0, 1),
-            })
+              registeredNums: registeredNums.filter((n) => n !== takenNum).slice(0, 1),
+            }),
           );
           const callsBefore = logic.joinRoundCalls.length;
 
@@ -537,9 +530,9 @@ describe('Task 5.2 — Preservation: taken cartela click does not call joinRound
           // No togglePick call should happen for disabled buttons
           // (this is a preservation test — takenSet logic is UI-level)
           return isTaken === true; // taken cartelas are always in takenSet
-        }
+        },
       ),
-      { numRuns: 50 }
+      { numRuns: 50 },
     );
   });
 });
@@ -552,16 +545,14 @@ describe('Task 5.3 — Preservation: insufficient balance blocks pick (FIXED)', 
   it('when balance < stake * (picks.length + 1), joinRound is not called and alert fires', async () => {
     await fc.assert(
       fc.asyncProperty(
-        fc.float({ min: 1, max: 500, noNaN: true }),   // stake
-        fc.float({ min: 0, max: 499, noNaN: true }),   // balance < stake
+        fc.float({ min: 1, max: 500, noNaN: true }), // stake
+        fc.float({ min: 0, max: 499, noNaN: true }), // balance < stake
         fc.integer({ min: 1, max: TOTAL_CARTELAS }),
         async (stake, balanceOffset, cartelaNum) => {
           const balance = balanceOffset; // always < stake (since balanceOffset < stake)
           if (balance >= stake) return true; // skip edge case
 
-          const logic = makeFixedCartelaLogic(
-            defaultState({ stake, balance })
-          );
+          const logic = makeFixedCartelaLogic(defaultState({ stake, balance }));
 
           const callsBefore = logic.joinRoundCalls.length;
           logic.togglePick(cartelaNum);
@@ -570,9 +561,9 @@ describe('Task 5.3 — Preservation: insufficient balance blocks pick (FIXED)', 
           const noJoinCall = logic.joinRoundCalls.length === callsBefore;
           const alertFired = logic.balanceAlerts.length > 0;
           return noJoinCall && alertFired;
-        }
+        },
       ),
-      { numRuns: 50 }
+      { numRuns: 50 },
     );
   });
 });

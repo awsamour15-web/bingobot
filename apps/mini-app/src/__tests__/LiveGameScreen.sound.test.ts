@@ -144,9 +144,7 @@ describe('Property 2: Sound preload completeness', () => {
           // Stub idbPut to no-op
           const idbPutSpy = vi.spyOn(idb, 'idbPut').mockResolvedValue(undefined);
           // Stub fetch (should not be called when IDB has data, but stub to be safe)
-          const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-            makeFetchResponse(buf),
-          );
+          const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(makeFetchResponse(buf));
 
           await preloadSounds(
             audioCache as Map<number, { src: string; preload: string }>,
@@ -182,48 +180,39 @@ describe('Property 2: Sound preload completeness', () => {
 describe('Property 3: Sound IDB cache hit avoids network', () => {
   it('does not call fetch for /sounds/n.wav when idbGet returns an ArrayBuffer', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fc.integer({ min: 1, max: 75 }),
-        async (n) => {
-          const audioCache = new Map<number, ReturnType<typeof makeAudioMock>>();
-          const { ctor } = makeAudioCtor();
-          const buf = fakeArrayBuffer();
+      fc.asyncProperty(fc.integer({ min: 1, max: 75 }), async (n) => {
+        const audioCache = new Map<number, ReturnType<typeof makeAudioMock>>();
+        const { ctor } = makeAudioCtor();
+        const buf = fakeArrayBuffer();
 
-          // idbGet returns a buffer for key n → cache hit for n
-          const idbGetSpy = vi.spyOn(idb, 'idbGet').mockImplementation(
-            async (_store: string, key: IDBValidKey) => {
-              if (key === n) return buf as unknown as undefined;
-              return buf as unknown as undefined; // also return for other keys
-            },
-          );
-          const idbPutSpy = vi.spyOn(idb, 'idbPut').mockResolvedValue(undefined);
-          const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-            makeFetchResponse(buf),
-          );
+        // idbGet returns a buffer for key n → cache hit for n
+        const idbGetSpy = vi.spyOn(idb, 'idbGet').mockImplementation(async (_store: string, key: IDBValidKey) => {
+          if (key === n) return buf as unknown as undefined;
+          return buf as unknown as undefined; // also return for other keys
+        });
+        const idbPutSpy = vi.spyOn(idb, 'idbPut').mockResolvedValue(undefined);
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(makeFetchResponse(buf));
 
-          // Run preload only for the single key n (to isolate the property)
-          await loadSound(
-            n,
-            audioCache as Map<number, { src: string; preload: string }>,
-            idb.idbGet,
-            idb.idbPut,
-            globalThis.fetch,
-            ctor as (src: string) => { src: string; preload: string },
-            (blob: Blob) => `blob:${blob.size}`,
-          );
+        // Run preload only for the single key n (to isolate the property)
+        await loadSound(
+          n,
+          audioCache as Map<number, { src: string; preload: string }>,
+          idb.idbGet,
+          idb.idbPut,
+          globalThis.fetch,
+          ctor as (src: string) => { src: string; preload: string },
+          (blob: Blob) => `blob:${blob.size}`,
+        );
 
-          // fetch must not have been called for /sounds/n.wav
-          const fetchCalledForN = fetchSpy.mock.calls.some(
-            (call) => String(call[0]) === `/sounds/${n}.wav`,
-          );
+        // fetch must not have been called for /sounds/n.wav
+        const fetchCalledForN = fetchSpy.mock.calls.some((call) => String(call[0]) === `/sounds/${n}.wav`);
 
-          idbGetSpy.mockRestore();
-          idbPutSpy.mockRestore();
-          fetchSpy.mockRestore();
+        idbGetSpy.mockRestore();
+        idbPutSpy.mockRestore();
+        fetchSpy.mockRestore();
 
-          return !fetchCalledForN;
-        },
-      ),
+        return !fetchCalledForN;
+      }),
       { numRuns: 100 },
     );
   });
@@ -236,55 +225,45 @@ describe('Property 3: Sound IDB cache hit avoids network', () => {
 describe('Property 4: Sound IDB cache miss triggers fetch and write', () => {
   it('calls fetch and idbPut when idbGet returns undefined', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fc.integer({ min: 1, max: 75 }),
-        async (n) => {
-          const audioCache = new Map<number, ReturnType<typeof makeAudioMock>>();
-          const { ctor } = makeAudioCtor();
-          const buf = fakeArrayBuffer();
+      fc.asyncProperty(fc.integer({ min: 1, max: 75 }), async (n) => {
+        const audioCache = new Map<number, ReturnType<typeof makeAudioMock>>();
+        const { ctor } = makeAudioCtor();
+        const buf = fakeArrayBuffer();
 
-          // idbGet returns undefined → cache miss
-          const idbGetSpy = vi.spyOn(idb, 'idbGet').mockResolvedValue(undefined);
-          // idbPut tracks write call
-          const idbPutSpy = vi.spyOn(idb, 'idbPut').mockResolvedValue(undefined);
-          // fetch returns a buffer
-          const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-            makeFetchResponse(buf),
-          );
+        // idbGet returns undefined → cache miss
+        const idbGetSpy = vi.spyOn(idb, 'idbGet').mockResolvedValue(undefined);
+        // idbPut tracks write call
+        const idbPutSpy = vi.spyOn(idb, 'idbPut').mockResolvedValue(undefined);
+        // fetch returns a buffer
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(makeFetchResponse(buf));
 
-          await loadSound(
-            n,
-            audioCache as Map<number, { src: string; preload: string }>,
-            idb.idbGet,
-            idb.idbPut,
-            globalThis.fetch,
-            ctor as (src: string) => { src: string; preload: string },
-            (blob: Blob) => `blob:${blob.size}`,
-          );
+        await loadSound(
+          n,
+          audioCache as Map<number, { src: string; preload: string }>,
+          idb.idbGet,
+          idb.idbPut,
+          globalThis.fetch,
+          ctor as (src: string) => { src: string; preload: string },
+          (blob: Blob) => `blob:${blob.size}`,
+        );
 
-          // Allow fire-and-forget idbPut to settle
-          await Promise.resolve();
+        // Allow fire-and-forget idbPut to settle
+        await Promise.resolve();
 
-          // fetch must have been called for /sounds/n.wav
-          const fetchCalled = fetchSpy.mock.calls.some(
-            (call) => String(call[0]) === `/sounds/${n}.wav`,
-          );
+        // fetch must have been called for /sounds/n.wav
+        const fetchCalled = fetchSpy.mock.calls.some((call) => String(call[0]) === `/sounds/${n}.wav`);
 
-          // idbPut must have been called with ('sounds', n, ArrayBuffer)
-          const idbPutCalled = idbPutSpy.mock.calls.some(
-            (call) =>
-              call[0] === 'sounds' &&
-              call[1] === n &&
-              call[2] instanceof ArrayBuffer,
-          );
+        // idbPut must have been called with ('sounds', n, ArrayBuffer)
+        const idbPutCalled = idbPutSpy.mock.calls.some(
+          (call) => call[0] === 'sounds' && call[1] === n && call[2] instanceof ArrayBuffer,
+        );
 
-          idbGetSpy.mockRestore();
-          idbPutSpy.mockRestore();
-          fetchSpy.mockRestore();
+        idbGetSpy.mockRestore();
+        idbPutSpy.mockRestore();
+        fetchSpy.mockRestore();
 
-          return fetchCalled && idbPutCalled;
-        },
-      ),
+        return fetchCalled && idbPutCalled;
+      }),
       { numRuns: 100 },
     );
   });
@@ -364,9 +343,7 @@ describe('Property 6: In-memory sound cache skips IDB and network', () => {
     await fc.assert(
       fc.asyncProperty(
         // A subset of keys to pre-fill (arbitrary subset of 1..75)
-        fc.array(fc.integer({ min: 1, max: 75 }), { minLength: 1, maxLength: 75 }).map(
-          (arr) => [...new Set(arr)],
-        ),
+        fc.array(fc.integer({ min: 1, max: 75 }), { minLength: 1, maxLength: 75 }).map((arr) => [...new Set(arr)]),
         async (prefillKeys) => {
           const audioCache = new Map<number, ReturnType<typeof makeAudioMock>>();
           const { ctor } = makeAudioCtor();
@@ -379,9 +356,7 @@ describe('Property 6: In-memory sound cache skips IDB and network', () => {
 
           const idbGetSpy = vi.spyOn(idb, 'idbGet').mockResolvedValue(buf as unknown as undefined);
           const idbPutSpy = vi.spyOn(idb, 'idbPut').mockResolvedValue(undefined);
-          const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-            makeFetchResponse(buf),
-          );
+          const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(makeFetchResponse(buf));
 
           await preloadSounds(
             audioCache as Map<number, { src: string; preload: string }>,
@@ -393,9 +368,7 @@ describe('Property 6: In-memory sound cache skips IDB and network', () => {
           );
 
           // Check that idbGet was NOT called for any pre-filled key
-          const idbGetCalledForPrefilled = idbGetSpy.mock.calls.some((call) =>
-            prefillKeys.includes(call[1] as number),
-          );
+          const idbGetCalledForPrefilled = idbGetSpy.mock.calls.some((call) => prefillKeys.includes(call[1] as number));
 
           // Check that fetch was NOT called for any pre-filled key
           const fetchCalledForPrefilled = fetchSpy.mock.calls.some((call) =>
@@ -421,30 +394,27 @@ describe('Property 6: In-memory sound cache skips IDB and network', () => {
 describe('Property 11: Sound mute skips playback', () => {
   it('does not call .play() on any HTMLAudioElement when soundOnRef.current is false', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fc.integer({ min: 1, max: 75 }),
-        async (n) => {
-          const soundOnRef = { current: false };
-          const audioMock = {
-            play: vi.fn().mockResolvedValue(undefined),
-            currentTime: 0,
-          };
-          const audioCache = new Map<number, typeof audioMock>();
-          audioCache.set(n, audioMock);
+      fc.asyncProperty(fc.integer({ min: 1, max: 75 }), async (n) => {
+        const soundOnRef = { current: false };
+        const audioMock = {
+          play: vi.fn().mockResolvedValue(undefined),
+          currentTime: 0,
+        };
+        const audioCache = new Map<number, typeof audioMock>();
+        audioCache.set(n, audioMock);
 
-          playSound(n, soundOnRef, audioCache);
+        playSound(n, soundOnRef, audioCache);
 
-          // Allow any microtasks to settle
-          await Promise.resolve();
+        // Allow any microtasks to settle
+        await Promise.resolve();
 
-          const playCalled = audioMock.play.mock.calls.length > 0;
+        const playCalled = audioMock.play.mock.calls.length > 0;
 
-          // Reset mock for next iteration
-          audioMock.play.mockClear();
+        // Reset mock for next iteration
+        audioMock.play.mockClear();
 
-          return !playCalled;
-        },
-      ),
+        return !playCalled;
+      }),
       { numRuns: 100 },
     );
   });
@@ -457,34 +427,31 @@ describe('Property 11: Sound mute skips playback', () => {
 describe('Property 12: Sound identity', () => {
   it('calls .play() on exactly audioCache.get(n) and no other element', async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fc.integer({ min: 1, max: 75 }),
-        async (n) => {
-          const soundOnRef = { current: true };
+      fc.asyncProperty(fc.integer({ min: 1, max: 75 }), async (n) => {
+        const soundOnRef = { current: true };
 
-          // Create distinct mocks for every entry in audioCache (1..75)
-          const audioCache = new Map<number, { play: ReturnType<typeof vi.fn>; currentTime: number }>();
-          for (let i = 1; i <= 75; i++) {
-            audioCache.set(i, { play: vi.fn().mockResolvedValue(undefined), currentTime: 0 });
-          }
+        // Create distinct mocks for every entry in audioCache (1..75)
+        const audioCache = new Map<number, { play: ReturnType<typeof vi.fn>; currentTime: number }>();
+        for (let i = 1; i <= 75; i++) {
+          audioCache.set(i, { play: vi.fn().mockResolvedValue(undefined), currentTime: 0 });
+        }
 
-          playSound(n, soundOnRef, audioCache);
+        playSound(n, soundOnRef, audioCache);
 
-          // Allow microtasks to settle
-          await Promise.resolve();
+        // Allow microtasks to settle
+        await Promise.resolve();
 
-          // The mock for key n must have had play() called once
-          const targetMock = audioCache.get(n)!;
-          if (targetMock.play.mock.calls.length !== 1) return false;
+        // The mock for key n must have had play() called once
+        const targetMock = audioCache.get(n)!;
+        if (targetMock.play.mock.calls.length !== 1) return false;
 
-          // No other mock should have had play() called
-          for (const [key, mock] of audioCache) {
-            if (key !== n && mock.play.mock.calls.length > 0) return false;
-          }
+        // No other mock should have had play() called
+        for (const [key, mock] of audioCache) {
+          if (key !== n && mock.play.mock.calls.length > 0) return false;
+        }
 
-          return true;
-        },
-      ),
+        return true;
+      }),
       { numRuns: 100 },
     );
   });
@@ -535,9 +502,10 @@ describe('6.5 Audio autoplay retry', () => {
 
     const audioMock = {
       currentTime: 0,
-      play: vi.fn()
+      play: vi
+        .fn()
         .mockRejectedValueOnce(notAllowedError) // first call rejects
-        .mockResolvedValue(undefined),           // retry resolves
+        .mockResolvedValue(undefined), // retry resolves
     };
 
     const audioCache = new Map<number, typeof audioMock>();
@@ -584,9 +552,7 @@ describe('6.5 Audio autoplay retry', () => {
 
     const audioMock = {
       currentTime: 0,
-      play: vi.fn()
-        .mockRejectedValueOnce(notAllowedError)
-        .mockResolvedValue(undefined),
+      play: vi.fn().mockRejectedValueOnce(notAllowedError).mockResolvedValue(undefined),
     };
 
     const audioCache = new Map<number, typeof audioMock>();
@@ -617,5 +583,3 @@ describe('6.5 Audio autoplay retry', () => {
     expect(audioMock.currentTime).toBe(0);
   });
 });
-
-
