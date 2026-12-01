@@ -35,6 +35,19 @@ router.use(jwtAuthMiddleware);
 // ─── GET /api/rounds ─────────────────────────────────────────────────────────
 
 router.get('/', async (_req: Request, res: Response): Promise<void> => {
+  // Wrap in try/catch: an async rejection in Express 4 becomes an unhandled
+  // promise rejection (and no response). Return a clean 500 instead.
+  try {
+    await listRounds(res);
+  } catch (err) {
+    console.error('[Rounds] GET /api/rounds error:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Failed to load rounds' });
+    }
+  }
+});
+
+async function listRounds(res: Response): Promise<void> {
   const [rounds, activeCartelaCount, jackpotSetting] = await Promise.all([
     prisma.gameRound.findMany({
       where: { status: { in: ['pending', 'active'] } },
@@ -99,7 +112,7 @@ router.get('/', async (_req: Request, res: Response): Promise<void> => {
   // Short cache — stale-while-revalidate lets the client show instantly on revisit
   res.setHeader('Cache-Control', 'public, max-age=3, stale-while-revalidate=10');
   res.status(200).json(items);
-});
+}
 
 // ─── GET /api/rounds/:id ─────────────────────────────────────────────────────
 

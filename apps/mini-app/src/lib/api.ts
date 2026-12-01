@@ -621,6 +621,8 @@ export interface SpinPrize {
 
 export interface DailySpinStatus {
   canSpin: boolean;
+  /** Admin feature flag — when false the daily spin is hidden and claims are rejected. */
+  spinEnabled: boolean;
   lastSpinDate: string | null;
   prize: SpinPrize;
 }

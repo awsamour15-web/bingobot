@@ -31,7 +31,14 @@ async function load(): Promise<Map<string, string>> {
 async function getAll(): Promise<Map<string, string>> {
   if (cache && Date.now() < cacheExpiresAt) return cache;
   if (pendingFetch) return pendingFetch;
-  pendingFetch = load();
+  // Clear `pendingFetch` on rejection so a transient DB error (e.g. pool
+  // exhaustion) doesn't leave a permanently-rejected promise that every later
+  // caller re-awaits. Fall back to stale cache if we have one.
+  pendingFetch = load().catch((err: unknown) => {
+    pendingFetch = null;
+    if (cache) return cache; // serve stale cache rather than failing
+    throw err;
+  });
   return pendingFetch;
 }
 
@@ -39,12 +46,17 @@ async function getAll(): Promise<Map<string, string>> {
 export function invalidateConfigCache(): void {
   cache = null;
   cacheExpiresAt = 0;
+  pendingFetch = null;
 }
 
-/** Get a config value, returning undefined if not set. */
+/** Get a config value, returning undefined if not set or if the DB read fails. */
 export async function getConfig(key: string): Promise<string | undefined> {
-  const map = await getAll();
-  return map.get(key);
+  try {
+    const map = await getAll();
+    return map.get(key);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Get a config value with a fallback default. */

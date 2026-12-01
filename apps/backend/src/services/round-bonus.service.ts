@@ -26,6 +26,16 @@ export const RoundBonusService = {
    * @param roundId  The completed round ID
    */
   async awardRoundBonus(roundId: string): Promise<void> {
+    try {
+      await awardRoundBonusInternal(roundId);
+    } catch (err) {
+      // Never produce an unhandled rejection — this is called non-blocking.
+      console.error(`[RoundBonus] Failed to award bonus for round ${roundId}:`, err);
+    }
+  },
+};
+
+async function awardRoundBonusInternal(roundId: string): Promise<void> {
     // Feature flag (admin-controlled): stop awarding when cartela bonus is disabled
     if (!(await getConfigBool('cartela_bonus_enabled', true))) return;
 
@@ -98,7 +108,7 @@ export const RoundBonusService = {
           bonus_amount: stake,
         },
       });
-    });
+    }, { timeout: 30_000 });
 
     console.log(
       `[RoundBonus] Round ${roundId}: bonus of ${stake} ETB awarded to player ${winnerEntry.player_id} (cartela #${winnerEntry.cartela_number})`,
@@ -117,5 +127,4 @@ export const RoundBonusService = {
         bonusAmount: stake,
       });
     }
-  },
-};
+}

@@ -758,33 +758,47 @@ function getTodayUtc3(): string {
 
 // GET /api/wallet/daily-spin/status — can the player spin today?
 router.get('/daily-spin/status', async (req: Request, res: Response): Promise<void> => {
-  const playerId = req.player!.playerId;
-  const today = getTodayUtc3();
-
-  const spinEnabled = await getConfigBool('spin_enabled', true);
-  const setting = await prisma.systemSetting.findUnique({ where: { key: 'daily_spin_claims' } });
-
-  let claims: Record<string, string> = {};
   try {
-    claims = setting?.value ? JSON.parse(setting.value) : {};
-  } catch {
-    /* empty */
-  }
+    const playerId = req.player!.playerId;
+    const today = getTodayUtc3();
 
-  // Return the prize table so the frontend can display all possible prizes on the wheel
-  const canSpin = spinEnabled && claims[playerId] !== today;
-  res.json({
-    canSpin,
-    spinEnabled,
-    lastSpinDate: claims[playerId] ?? null,
-    // Dummy prize for status — actual prize is decided at claim time
-    prize: { label: '?', amount: 0 },
-    prizeTable: SPIN_PRIZE_TABLE.map((p) => ({ amount: p.amount, weight: p.weight })),
-  });
+    const spinEnabled = await getConfigBool('spin_enabled', true);
+    const setting = await prisma.systemSetting.findUnique({ where: { key: 'daily_spin_claims' } });
+
+    let claims: Record<string, string> = {};
+    try {
+      claims = setting?.value ? JSON.parse(setting.value) : {};
+    } catch {
+      /* empty */
+    }
+
+    // Return the prize table so the frontend can display all possible prizes on the wheel
+    const canSpin = spinEnabled && claims[playerId] !== today;
+    res.json({
+      canSpin,
+      spinEnabled,
+      lastSpinDate: claims[playerId] ?? null,
+      // Dummy prize for status — actual prize is decided at claim time
+      prize: { label: '?', amount: 0 },
+      prizeTable: SPIN_PRIZE_TABLE.map((p) => ({ amount: p.amount, weight: p.weight })),
+    });
+  } catch (err) {
+    console.error('[DailySpin] status error:', err);
+    if (!res.headersSent) res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Could not load spin status' });
+  }
 });
 
 // POST /api/wallet/daily-spin/claim — pick prize via RTP, credit, and record claim
 router.post('/daily-spin/claim', async (req: Request, res: Response): Promise<void> => {
+  try {
+    await claimDailySpin(req, res);
+  } catch (err) {
+    console.error('[DailySpin] claim error:', err);
+    if (!res.headersSent) res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Spin failed. Try again.' });
+  }
+});
+
+async function claimDailySpin(req: Request, res: Response): Promise<void> {
   const playerId = req.player!.playerId;
   const today = getTodayUtc3();
 
@@ -840,6 +854,6 @@ router.post('/daily-spin/claim', async (req: Request, res: Response): Promise<vo
   });
 
   res.json({ success: true, prize: { label: `${amount} ETB`, amount } });
-});
+}
 
 export default router;

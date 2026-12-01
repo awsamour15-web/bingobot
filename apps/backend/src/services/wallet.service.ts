@@ -74,7 +74,7 @@ export const WalletService = {
         });
         await trimTransactionHistory(wallet.id, tx);
       },
-      { timeout: 15_000 },
+      { timeout: 30_000 },
     );
   },
 
@@ -135,7 +135,7 @@ export const WalletService = {
         });
         await trimTransactionHistory(mainWallet.id, tx);
       }
-    });
+    }, { timeout: 30_000 });
   },
 
   async credit(
@@ -168,7 +168,7 @@ export const WalletService = {
         });
         await trimTransactionHistory(wallet.id, tx);
       },
-      { timeout: 15_000 },
+      { timeout: 30_000 },
     );
   },
 

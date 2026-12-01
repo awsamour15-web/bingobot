@@ -136,6 +136,7 @@ export default function DailySpinModal({ onClose }: Props) {
   const [countdown, setCountdown] = useState(0);
   const [result, setResult] = useState<SpinPrize | null>(null);
   const [error, setError] = useState('');
+  const [spinDisabled, setSpinDisabled] = useState(false);
 
   const redraw = useCallback((a: number, p: SpinPrize | null = null) => {
     const c = canvasRef.current;
@@ -148,6 +149,12 @@ export default function DailySpinModal({ onClose }: Props) {
     initAuth()
       .then(() => getDailySpinStatus())
       .then((s) => {
+        // Admin disabled the daily spin — render nothing and don't mark it shown.
+        if (s.spinEnabled === false) {
+          setSpinDisabled(true);
+          return;
+        }
+        setSpinDisabled(false);
         if (!s.canSpin) {
           setCountdown(secsUntilNextSpin());
           setPhase('cooldown');
@@ -225,6 +232,9 @@ export default function DailySpinModal({ onClose }: Props) {
   );
 
   const size = Math.min(window.innerWidth - 40, 290);
+
+  // Admin disabled the daily spin from the admin panel — render nothing.
+  if (spinDisabled) return null;
 
   return (
     <div

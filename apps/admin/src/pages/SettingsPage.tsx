@@ -2013,8 +2013,9 @@ function FeatureToggleSection() {
   useEffect(() => {
     getConfig()
       .then((data) => {
-        setCartelaBonus(data.find((e) => e.key === 'cartela_bonus_enabled')?.value === 'true');
-        setSpinEnabled(data.find((e) => e.key === 'spin_enabled')?.value === 'true');
+        // Backend treats a missing key as enabled (default true); only 'false' disables.
+        setCartelaBonus(data.find((e) => e.key === 'cartela_bonus_enabled')?.value !== 'false');
+        setSpinEnabled(data.find((e) => e.key === 'spin_enabled')?.value !== 'false');
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -2108,8 +2109,8 @@ function FeatureToggleSection() {
 
       <div style={{ display: 'flex', gap: 16 }}>
         <ToggleCard
-          label="Cartela Bonus"
-          hint="Award a bonus when a round ends (cartela bonus)."
+          label="Free Cartela Bonus"
+          hint="Award a free cartela (stake returned) to a random player on stake-10 rounds with more than 10 players."
           icon="🎫"
           color="#3b82f6"
           bgColor="rgba(59,130,246,0.14)"
@@ -2118,7 +2119,7 @@ function FeatureToggleSection() {
         />
         <ToggleCard
           label="Daily Spin"
-          hint="Allow players to claim their once-per-day spin prize."
+          hint="Allow players to claim their once-per-day spin prize. When disabled, spin is hidden and claims are rejected."
           icon="🎡"
           color="#f59e0b"
           bgColor="rgba(245,158,11,0.14)"
