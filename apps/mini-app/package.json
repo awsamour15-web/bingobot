@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build": "pnpm --filter @mada/shared build && tsc && vite build",
+    "build": "pnpm --dir ../../packages/shared build && tsc && vite build",
     "type-check": "tsc --noEmit",
     "dev": "vite",
     "preview": "vite preview",

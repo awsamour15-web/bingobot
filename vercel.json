@@ -1,6 +1,6 @@
 {
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm --filter @mada/shared build && pnpm --filter @mada/mini-app build",
+  "buildCommand": "pnpm --dir packages/shared build && pnpm --dir apps/mini-app build",
   "outputDirectory": "apps/mini-app/dist",
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }
