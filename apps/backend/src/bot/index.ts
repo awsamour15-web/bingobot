@@ -95,11 +95,16 @@ export function isGuardedButton(text: string): boolean {
  * Returns true if the given telegramId belongs to an active linked agent.
  */
 async function isLinkedAgent(telegramId: bigint): Promise<boolean> {
-  const agent = await prisma.agent.findUnique({
-    where: { telegram_id: telegramId },
-    select: { is_active: true },
-  });
-  return agent?.is_active ?? false;
+  try {
+    const agent = await prisma.agent.findUnique({
+      where: { telegram_id: telegramId },
+      select: { is_active: true },
+    });
+    return agent?.is_active ?? false;
+  } catch (err) {
+    console.error('[Bot] isLinkedAgent failed, defaulting to non-agent:', err);
+    return false;
+  }
 }
 
 /**
@@ -1658,8 +1663,14 @@ if (BOT_TOKEN) {
   bot.command('menu', async (ctx) => {
     if (!ctx.from) return;
     const telegramId = BigInt(ctx.from.id);
-    const menu = await getMenuForUser(telegramId);
-    await ctx.reply('Choose an option below.', { reply_markup: menu });
+    try {
+      const menu = await getMenuForUser(telegramId);
+      await ctx.reply('Choose an option below.', { reply_markup: menu });
+    } catch (err) {
+      console.error('[Bot] /menu handler error:', err);
+      // Never leave the user hanging — fall back to the standard menu
+      await ctx.reply('Choose an option below.', { reply_markup: buildMainMenu() }).catch(() => {});
+    }
   });
 
   // ─── Register ALL bot.hears handlers BEFORE bot.on('message:text') ──────────
@@ -2568,9 +2579,11 @@ if (BOT_TOKEN) {
     }
   });
 
-  // Global error handler — log but never crash
+  // Global error handler — log but never crash; reply so menu/actions don't silently no-op
   bot.catch((err) => {
     console.error('[Bot] Unhandled error:', err);
+    // Best-effort user feedback; never throw from the error handler itself
+    err.ctx.reply('⚠️ Something went wrong. Please try again.').catch(() => {});
   });
 } else {
   console.warn('[Bot] BOT_TOKEN is not set — bot will not start.');
