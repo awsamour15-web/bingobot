@@ -34,6 +34,30 @@ function incrementMessageCount(): number {
   return messageCount;
 }
 
+// ─── Telegram commands menu (shown on `/` and the menu button) ────────────────
+// Only `/start`, `/menu`, `/deposit`, `/txn`, `/withdraw_help` are real commands.
+export const BOT_COMMANDS = [
+  { command: 'start', description: 'Start / show main menu' },
+  { command: 'menu', description: 'Show main menu' },
+  { command: 'deposit', description: 'Deposit funds' },
+  { command: 'txn', description: 'View transactions' },
+  { command: 'withdraw_help', description: 'Withdrawal help' },
+];
+
+/**
+ * Registers the bot's `/` commands menu on Telegram so it isn't empty.
+ * Safe to call once after `bot.init()`. Never throws.
+ */
+export async function configureBotCommands(botInstance: Bot): Promise<void> {
+  try {
+    await botInstance.api.setMyCommands(BOT_COMMANDS);
+    console.log('[Bot] ✅ Bot commands menu registered');
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn(`[Bot] ⚠️ Failed to register bot commands menu: ${msg}`);
+  }
+}
+
 // ─── Main menu button labels ───────────────────────────────────────────────────
 
 export const MENU_BUTTONS = [

@@ -55,7 +55,7 @@ import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import { jwtAdminMiddleware } from './middleware/admin-auth.middleware.js';
 import { setupWebSocket } from './websocket/index.js';
-import { bot } from './bot/index.js';
+import { bot, configureBotCommands } from './bot/index.js';
 import { RoundScheduler } from './services/round-scheduler.service.js';
 import { CleanupService } from './services/cleanup.service.js';
 import { PromotionScheduler } from './services/promotion-scheduler.service.js';
@@ -235,6 +235,8 @@ if (process.env['RENDER_EXTERNAL_URL'] && bot) {
     try {
       await bot.init();
       botReady = true;
+      // Register the `/` commands menu so it isn't empty on freshly-linked bots
+      void configureBotCommands(bot);
       const fullUrl = `${process.env['RENDER_EXTERNAL_URL']}${webhookPath}`;
       await bot.api.setWebhook(fullUrl, { drop_pending_updates: false });
       const info = await bot.api.getMe();
