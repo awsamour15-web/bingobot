@@ -1,5 +1,9 @@
 // Mock Player Bot Service
-// Auto-joins mock players into pending rounds with a 300ms stagger between each join.
+// Auto-joins mock players into pending rounds like real users do: nothing is
+// selected in one bulk shot at a single instant. Each mock player picks a small
+// batch of 2–3 cartelas at once, selection events are applied sequentially with
+// a tiny randomized time difference (microseconds) between them, and each event
+// is broadcast on its own.
 // Controlled by config keys:
 //   mock_bot_enabled        — "true" / "false"  (default: false)
 //   mock_bot_count          — how many mock players per round  (default: 3)
@@ -31,6 +35,15 @@ interface MockPlayerRow {
 interface ProcessedCartela {
   cartela_number: number;
   grid: number[];
+}
+
+/** One real-user-style selection event: a mock player + its 2–3 cartelas at once. */
+interface MockSelectionEvent {
+  player: MockPlayerRow;
+  /** Cartelas selected together in this event (2–3). */
+  cartelas: number[];
+  /** Running total of non-watching entries in the round after this event's insert. */
+  countAfter: number;
 }
 
 // ─── Cartela definition cache ─────────────────────────────────────────────────
@@ -91,6 +104,47 @@ function computeDynamicBotCount(max: number): number {
   const next = min + Math.floor(Math.random() * (max - min + 1));
   _lastBotCount = next;
   return next;
+}
+
+// ─── Real-user-style staggered cartela selection ──────────────────────────────
+// Mock players must not grab every cartela in one bulk insert at one instant.
+// Like a real user, each mock player selects its cartelas in one small batch of
+// 2–3 at once, selection events are applied sequentially (not simultaneously),
+// and consecutive events are separated by a tiny randomized time difference in
+// microseconds.
+
+/** Smallest number of cartelas one mock player picks in a single selection event. */
+const MOCK_MIN_CARTELAS_PER_PLAYER = 2;
+/** Largest number of cartelas one mock player picks in a single selection event. */
+const MOCK_MAX_CARTELAS_PER_PLAYER = 3;
+/** Minimum randomized gap between two consecutive selection events, in microseconds. */
+const MOCK_MIN_EVENT_GAP_US = 1;
+/** Maximum randomized gap between two consecutive selection events, in microseconds. */
+const MOCK_MAX_EVENT_GAP_US = 500;
+
+/** Random integer in [min, max] inclusive. */
+function randomIntInclusive(min: number, max: number): number {
+  return min + Math.floor(Math.random() * (max - min + 1));
+}
+
+/** How many cartelas one mock player picks at once in a selection event (2–3). */
+function randomCartelasPerPlayer(): number {
+  return randomIntInclusive(MOCK_MIN_CARTELAS_PER_PLAYER, MOCK_MAX_CARTELAS_PER_PLAYER);
+}
+
+/**
+ * Sleep for a tiny randomized number of microseconds.
+ * Node timer granularity is ~1ms, so instead of setTimeout we yield with
+ * setImmediate until a process.hrtime deadline; pending I/O still runs while
+ * the gap stays in the microsecond range.
+ */
+async function sleepRandomMicroseconds(minUs: number, maxUs: number): Promise<void> {
+  const targetUs = randomIntInclusive(minUs, maxUs);
+  if (targetUs <= 0) return;
+  const deadlineNs = process.hrtime.bigint() + BigInt(targetUs * 1000);
+  while (process.hrtime.bigint() < deadlineNs) {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
 }
 
 async function getBotBalance(): Promise<number> {
@@ -252,7 +306,10 @@ async function preSimulateRound(poolSize: number, winningPattern: string): Promi
 export const MockPlayerBotService = {
   /**
    * Called whenever a new pending round is created (from RoundScheduler or admin).
-   * Picks a random subset of mock players and staggers their join by 300ms each.
+   * Picks a random subset of mock players and joins them like real users:
+   * each mock player selects 2–3 cartelas at once in its own selection event,
+   * events are applied sequentially with a tiny randomized microsecond gap
+   * between them (never one bulk insert at a single instant).
    *
    * When win mode is enabled:
    *  1. Pre-simulates the full 75-number draw to find the naturally winning cartela.
@@ -351,19 +408,27 @@ export const MockPlayerBotService = {
         available = [...shuffle(earlyWinCartelas), ...available];
       }
 
-      if (available.length < selected.length) {
-        console.log(`[MockBot] Not enough cartelas for round ${roundId}`);
+      // Decide each mock player's cartela count FIRST (real users pick 2–3 at
+      // once in one selection event), then verify the pool can cover everyone.
+      const requestedCounts = selected.map(() => randomCartelasPerPlayer());
+      const totalCartelasNeeded = requestedCounts.reduce((a, b) => a + b, 0);
+
+      if (available.length < totalCartelasNeeded) {
+        console.log(
+          `[MockBot] Not enough cartelas for round ${roundId} (need ${totalCartelasNeeded}, have ${available.length})`,
+        );
         return;
       }
 
       console.log(
-        `[MockBot] Auto-joining ${selected.length} mock players into round ${roundId}` +
+        `[MockBot] Auto-joining ${selected.length} mock players into round ${roundId} ` +
+          `(${totalCartelasNeeded} cartelas, 2–3 per player in separate staggered events)` +
           (predeterminedWinnerCartelaNumber !== null
             ? ` (pre-sim win: cartela #${predeterminedWinnerCartelaNumber})`
             : ''),
       );
 
-      // Verify round is still pending before bulk join
+      // Verify round is still pending before joining
       const current = await prisma.gameRound.findUnique({
         where: { id: roundId },
         select: { status: true, start_time: true },
@@ -384,26 +449,58 @@ export const MockPlayerBotService = {
         data: { start_time: new Date(Date.now() + 180 * 1000) },
       });
 
+      // ── Selection events (real-user style, NOT one bulk insert at one instant) ──
+      // Each mock player picks a small batch of 2–3 cartelas at once, exactly
+      // like a real user selecting several cards and confirming together.
+      // Events are applied SEQUENTIALLY (not simultaneously) and separated by a
+      // tiny randomized time difference (microseconds) — nothing lands at the
+      // same moment. `available` order is preserved, so pre-simulated winners /
+      // early-win reservations still land on mock players.
+      const events: MockSelectionEvent[] = [];
+      {
+        let cursor = 0;
+        for (let i = 0; i < selected.length; i++) {
+          const count = requestedCounts[i]!;
+          const cartelas = available.slice(cursor, cursor + count);
+          cursor += count;
+          events.push({ player: selected[i]!, cartelas, countAfter: 0 });
+        }
+      }
+
       // Insert round entries FIRST — this makes the round non-empty immediately so
       // the scheduler can't void it as "0 players" while the wallet ops are running.
       // Previously entries were inserted AFTER the slow sequential wallet loop, so
       // rounds were voided before mock players ever appeared (they "never selected
       // a cartela" because their entries landed in an already-voided round).
-      await prisma.roundEntry.createMany({
-        data: selected.map((player, i) => ({
-          round_id: roundId,
-          player_id: player.id,
-          cartela_number: available[i]!,
-          is_watching: false,
-        })),
-        skipDuplicates: true,
-      });
+      const entryOffset = await prisma.roundEntry.count({ where: { round_id: roundId, is_watching: false } });
+      let runningCount = entryOffset;
+      for (const event of events) {
+        // One event = one player + its 2–3 cartelas at once (single call).
+        await prisma.roundEntry.createMany({
+          data: event.cartelas.map((cartelaNumber) => ({
+            round_id: roundId,
+            player_id: event.player.id,
+            cartela_number: cartelaNumber,
+            is_watching: false,
+          })),
+          skipDuplicates: true,
+        });
+        runningCount += event.cartelas.length;
+        event.countAfter = runningCount; // accurate running total for this event's broadcast
+        // Tiny randomized microsecond gap so no two events land at the same instant.
+        await sleepRandomMicroseconds(MOCK_MIN_EVENT_GAP_US, MOCK_MAX_EVENT_GAP_US);
+      }
 
       // Credit + debit each mock player's stake. Run with bounded concurrency —
       // the old sequential loop took ~2.5 minutes for ~100 players, which let the
       // scheduler void the round before the join completed.
+      // Stake is per cartela (like real users paying stake × cartela count):
+      // a mock player holding 2–3 cartelas pays for each one.
       const WALLET_CONCURRENCY = 20;
-      const preparePlayer = async (player: MockPlayerRow, i: number): Promise<void> => {
+      const preparePlayer = async (event: MockSelectionEvent, i: number): Promise<void> => {
+        const player = event.player;
+        const totalStakeForPlayer = stake * event.cartelas.length;
+
         if (botBalance > 0) {
           await WalletService.credit(
             player.id,
@@ -413,31 +510,32 @@ export const MockPlayerBotService = {
             `mock_bot_${roundId}_${i}`,
             'Mock bot auto-credit',
           );
-        } else {
-          const walletRow = await prisma.wallet.findFirst({
-            where: { player_id: player.id, type: 'main' as any },
-            select: { balance: true },
-          });
-          const totalBal = Number(walletRow?.balance ?? 0);
-          if (totalBal < stake) {
-            await WalletService.credit(
-              player.id,
-              WalletType.play,
-              stake - totalBal,
-              TxType.admin_credit,
-              `mock_bot_stake_${roundId}_${i}`,
-              'Mock bot auto stake cover',
-            );
-          }
         }
 
-        // Deduct stake from each mock player so game_entry transactions exist.
+        // Cover the player's total stake (stake × cartelas) across play + main wallets.
+        const wallets = await prisma.wallet.findMany({
+          where: { player_id: player.id, type: { in: ['play', 'main'] as any } },
+          select: { type: true, balance: true },
+        });
+        const totalBal = wallets.reduce((s, w) => s + Number(w.balance), 0);
+        if (totalBal < totalStakeForPlayer) {
+          await WalletService.credit(
+            player.id,
+            WalletType.play,
+            totalStakeForPlayer - totalBal,
+            TxType.admin_credit,
+            `mock_bot_stake_${roundId}_${i}`,
+            'Mock bot auto stake cover',
+          );
+        }
+
+        // Deduct stake × cartelas from each mock player so game_entry transactions exist.
         // This ensures derash is correctly calculated from actual payments.
         try {
           await WalletService.debit(
             player.id,
             WalletType.play,
-            stake,
+            totalStakeForPlayer,
             TxType.game_entry,
             roundId,
             'Mock bot game entry',
@@ -448,7 +546,7 @@ export const MockPlayerBotService = {
             await WalletService.debit(
               player.id,
               WalletType.main,
-              stake,
+              totalStakeForPlayer,
               TxType.game_entry,
               roundId,
               'Mock bot game entry',
@@ -460,9 +558,9 @@ export const MockPlayerBotService = {
       };
 
       let walletFailures = 0;
-      for (let start = 0; start < selected.length; start += WALLET_CONCURRENCY) {
-        const chunk = selected.slice(start, start + WALLET_CONCURRENCY);
-        const results = await Promise.allSettled(chunk.map((p, j) => preparePlayer(p, start + j)));
+      for (let start = 0; start < events.length; start += WALLET_CONCURRENCY) {
+        const chunk = events.slice(start, start + WALLET_CONCURRENCY);
+        const results = await Promise.allSettled(chunk.map((e, j) => preparePlayer(e, start + j)));
         walletFailures += results.filter((r) => r.status === 'rejected').length;
       }
       if (walletFailures > 0) {
@@ -498,31 +596,27 @@ export const MockPlayerBotService = {
       }
 
       console.log(
-        `[MockBot] Bulk-joined ${selected.length} mock players into round ${roundId} in ${Date.now() - joinStartedAt}ms`,
+        `[MockBot] Joined ${selected.length} mock players into round ${roundId} ` +
+          `(${totalCartelasNeeded} cartelas in ${events.length} separate staggered events) ` +
+          `in ${Date.now() - joinStartedAt}ms`,
       );
       if (predeterminedWinnerCartelaNumber !== null) {
         console.log(
-          `[MockBot] Predetermined winner: cartela #${predeterminedWinnerCartelaNumber} → ${selected[0]!.username}`,
+          `[MockBot] Predetermined winner: cartela #${predeterminedWinnerCartelaNumber} → ${events[0]!.player.username}`,
         );
       }
 
-      // Stagger CARTELA_TAKEN broadcasts 100ms apart so clients see players
-      // trickling in one by one rather than all at once.
+      // ── Broadcast CARTELA_TAKEN per selection event ──────────────────────
+      // NOT one giant broadcast. Like real users, each event emits its own
+      // CARTELA_TAKEN with the 2–3 cartelas picked together, events are sent
+      // sequentially with a tiny randomized microsecond gap, and the running
+      // count reflects exactly which event is being applied.
       if (GameRoundService._onCartelaTaken) {
-        const baseCount = await prisma.roundEntry.count({ where: { round_id: roundId, is_watching: false } });
-        const offset = baseCount - selected.length; // entries already present before mock join
-        for (let i = 0; i < selected.length; i++) {
-          const cartela = available[i]!;
-          const count = offset + i + 1;
-          // Randomized human-like selection timing — feels real rather than robotic/uniform
-          const delay = 50 + Math.floor(Math.random() * 300);
-          // fire-and-forget each broadcast with a randomized delay
-          void (async (c: number, n: number, delay: number) => {
-            await new Promise((resolve) => setTimeout(resolve, delay));
-            if (GameRoundService._onCartelaTaken) {
-              await GameRoundService._onCartelaTaken(roundId, [c], n, undefined);
-            }
-          })(cartela, count, delay);
+        for (const event of events) {
+          if (GameRoundService._onCartelaTaken) {
+            await GameRoundService._onCartelaTaken(roundId, event.cartelas, event.countAfter, undefined);
+          }
+          await sleepRandomMicroseconds(MOCK_MIN_EVENT_GAP_US, MOCK_MAX_EVENT_GAP_US);
         }
       }
     } catch (err) {
