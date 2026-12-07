@@ -8,6 +8,7 @@ import prisma from '../lib/prisma.js';
 import { AgentService } from '../services/agent.service.js';
 import { WalletService } from '../services/wallet.service.js';
 import { ReferralService } from '../services/referral.service.js';
+import { WELCOME_BONUS_ETB, creditWelcomeBonusOnce } from '../services/welcome-bonus.service.js';
 import { getConfigOrDefault } from '../lib/config-cache.js';
 
 type PrismaTx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
@@ -1477,19 +1478,9 @@ if (BOT_TOKEN) {
         // count === 0 means another request already verified this player
         if (count === 0) return { alreadyClaimed: true, hasReferrer: false };
 
-        await tx.wallet.update({
-          where: { id: playWalletId },
-          data: { balance: { increment: 10 } },
-        });
-        await tx.transaction.create({
-          data: {
-            wallet_id: playWalletId,
-            type: 'admin_credit',
-            amount: 10,
-            reference_id: `welcome_bonus_phone_${player.id}`,
-            note: 'Welcome bonus',
-          },
-        });
+        // A first-time API/Mini App registration may already have credited the bonus.
+        // Only credit it here when this player has not received it on any registration path.
+        await creditWelcomeBonusOnce(tx, player.id, playWalletId);
 
         // Check if this new player was referred by someone
         const fullPlayer = await tx.player.findUnique({
@@ -1512,7 +1503,7 @@ if (BOT_TOKEN) {
       }
 
       await ctx.reply(
-        `✅ Registration successful!\n\nWelcome to Mada Bingo, ${player.username}! 🎉\n\n🎁 You have received a 10 ETB welcome bonus in your play wallet!\n\nTap Play 🎮 to start playing.`,
+        `✅ Registration successful!\n\nWelcome to Mada Bingo, ${player.username}! 🎉\n\n🎁 You have received a ${WELCOME_BONUS_ETB} ETB welcome bonus in your play wallet!\n\nTap Play 🎮 to start playing.`,
         { reply_markup: await getMenuForUser(telegramId) },
       );
 

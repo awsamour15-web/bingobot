@@ -7,6 +7,7 @@ import type { PrismaClient } from '@prisma/client';
 import { verifyTelegramInitData, TelegramAuthError } from '../lib/telegram-auth.js';
 import { authRateLimiter } from '../middleware/telegram-auth.middleware.js';
 import prisma from '../lib/prisma.js';
+import { WELCOME_BONUS_ETB, WELCOME_BONUS_NOTE, welcomeBonusReference } from '../services/welcome-bonus.service.js';
 
 type PrismaTx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
 
@@ -148,11 +149,11 @@ router.post('/login', authRateLimiter, async (req: Request, res: Response): Prom
         select: { id: true },
       });
 
-      // Create main and play wallets — play wallet gets 10 ETB welcome bonus
+      // Create main and play wallets — play wallet gets a one-time welcome bonus.
       await tx.wallet.createMany({
         data: [
           { player_id: newPlayer.id, type: 'main', balance: 0 },
-          { player_id: newPlayer.id, type: 'play', balance: 15 },
+          { player_id: newPlayer.id, type: 'play', balance: WELCOME_BONUS_ETB },
         ],
       });
 
@@ -166,7 +167,9 @@ router.post('/login', authRateLimiter, async (req: Request, res: Response): Prom
           data: {
             wallet_id: playWallet.id,
             type: 'admin_credit',
-            amount: 15,
+            amount: WELCOME_BONUS_ETB,
+            reference_id: welcomeBonusReference(newPlayer.id),
+            note: WELCOME_BONUS_NOTE,
           },
         });
       }
