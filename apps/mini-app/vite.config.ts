@@ -32,5 +32,11 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: [],
+    pool: 'threads',
+    maxWorkers: 1,
+    minWorkers: 1,
+    testTimeout: 15_000,
+    hookTimeout: 15_000,
+    exclude: ['dist/**', 'node_modules/**'],
   },
 });

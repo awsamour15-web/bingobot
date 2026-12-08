@@ -3,6 +3,7 @@
 This guide walks you through migrating your Mada Bingo database from Render to Neon.
 
 ## Why Neon?
+
 - ✅ Better free tier (0.5 GB storage + generous compute)
 - ✅ Autoscaling (scales to zero when idle)
 - ✅ Faster connection pooling
@@ -41,16 +42,19 @@ This creates a backup file in `apps/backend/backups/` with timestamp.
    - Click "Create Project"
 
 3. **Get your connection strings**
-   
+
    After creation, you'll see a page with connection details. You need TWO URLs:
 
    ### Connection String (Pooled) - for app queries
+
    ```
    postgres://[username]:[password]@[host]/[database]?sslmode=require
    ```
-   
+
    ### Direct Connection - for migrations
+
    Look for "Direct connection" or toggle the connection string view.
+
    ```
    postgres://[username]:[password]@[host]/[database]?sslmode=require&connect_timeout=10
    ```
@@ -67,16 +71,16 @@ Edit `apps/backend/.env`:
 
 ```env
 # OLD - Render Database (keep as backup reference)
-# DATABASE_URL="postgresql://madabingo_user:Y3Lbz9YxkWZ4Ssmwvm4NPKGH89kyPs6V@dpg-d9l6hfrm8hqs739bm19g-a.oregon-postgres.render.com:5432/madabingo"
-# DIRECT_URL="postgresql://madabingo_user:Y3Lbz9YxkWZ4Ssmwvm4NPKGH89kyPs6V@dpg-d9l6hfrm8hqs739bm19g-a.oregon-postgres.render.com:5432/madabingo"
+# DATABASE_URL="postgresql://madabingo_user:YOUR_PASSWORD@dpg-d9l6hfrm8hqs739bm19g-a.oregon-postgres.render.com:5432/madabingo"
+# DIRECT_URL="postgresql://madabingo_user:YOUR_PASSWORD@dpg-d9l6hfrm8hqs739bm19g-a.oregon-postgres.render.com:5432/madabingo"
 
 # NEW - Neon Database
 DATABASE_URL="YOUR_NEON_POOLED_CONNECTION_STRING_HERE"
 DIRECT_URL="YOUR_NEON_DIRECT_CONNECTION_STRING_HERE"
 
 # Keep these unchanged
-JWT_SECRET="mada-bingo-dev-secret"
-BOT_TOKEN="8643757251:AAEp5dRCld3yQTCpND8h5xV78M7M_vhauEU"
+JWT_SECRET="YOUR_LONG_RANDOM_SECRET"
+BOT_TOKEN="YOUR_BOT_TOKEN"
 BOT_USERNAME="f_bingobot"
 MINI_APP_URL="https://bingobot-mini-app.vercel.app/"
 PORT=3000
@@ -106,6 +110,7 @@ npx prisma migrate deploy
 ```
 
 This will:
+
 - Connect to Neon using `DIRECT_URL`
 - Run all migrations from `prisma/migrations/`
 - Create all tables, indexes, and constraints
@@ -169,6 +174,7 @@ npx prisma studio
 ```
 
 This opens Prisma Studio where you can verify:
+
 - ✅ All tables exist
 - ✅ Data is present
 - ✅ Relationships are intact
@@ -185,6 +191,7 @@ npm run dev
 ```
 
 Test critical features:
+
 1. ✅ Bot responds to commands
 2. ✅ Players can join games
 3. ✅ Wallet transactions work
@@ -242,10 +249,11 @@ After deployment, check:
 If you encounter issues with Neon:
 
 1. **Immediate rollback:**
+
    ```bash
    # In apps/backend/.env, uncomment the old Render URLs:
-   DATABASE_URL="postgresql://madabingo_user:Y3Lbz9YxkWZ4Ssmwvm4NPKGH89kyPs6V@dpg-d9l6hfrm8hqs739bm19g-a.oregon-postgres.render.com:5432/madabingo"
-   DIRECT_URL="postgresql://madabingo_user:Y3Lbz9YxkWZ4Ssmwvm4NPKGH89kyPs6V@dpg-d9l6hfrm8hqs739bm19g-a.oregon-postgres.render.com:5432/madabingo"
+   DATABASE_URL="postgresql://madabingo_user:YOUR_PASSWORD@dpg-d9l6hfrm8hqs739bm19g-a.oregon-postgres.render.com:5432/madabingo"
+   DIRECT_URL="postgresql://madabingo_user:YOUR_PASSWORD@dpg-d9l6hfrm8hqs739bm19g-a.oregon-postgres.render.com:5432/madabingo"
    ```
 
 2. **Redeploy with old credentials**
@@ -257,21 +265,28 @@ If you encounter issues with Neon:
 ## Common Issues & Solutions
 
 ### Issue: "SSL connection required"
+
 **Solution:** Add `?sslmode=require` to your Neon connection strings
 
 ### Issue: "Connection timeout"
-**Solution:** 
+
+**Solution:**
+
 - Check Neon project is not suspended
 - Verify connection strings are correct
 - Ensure no firewall blocking connections
 
 ### Issue: "Migration failed"
+
 **Solution:**
+
 - Ensure database is empty before running migrations
 - Or manually drop all tables and retry
 
 ### Issue: "Data not showing up"
+
 **Solution:**
+
 - Verify backup restore completed successfully
 - Check Prisma Studio to inspect data
 - Ensure you ran migrations before restoring data
@@ -281,17 +296,21 @@ If you encounter issues with Neon:
 ## Neon-Specific Tips
 
 ### 1. Connection Pooling
+
 Neon automatically pools connections. Your current code should work fine.
 
 ### 2. Compute Autoscaling
+
 Neon scales to zero after inactivity. First query after idle might be slightly slower (cold start). This is normal and expected.
 
 ### 3. Free Tier Limits
+
 - 0.5 GB storage
 - 100 compute hours/month
 - If you exceed, Neon will notify you (plenty for your use case)
 
 ### 4. Branch for Testing
+
 Neon allows database branches (like Git). You can create test branches for experimenting without affecting production.
 
 ---
@@ -301,6 +320,7 @@ Neon allows database branches (like Git). You can create test branches for exper
 After migration, consider these optimizations:
 
 ### 1. Add Connection Pool Config
+
 In `apps/backend/src/lib/prisma.ts`, ensure you have:
 
 ```typescript
@@ -314,9 +334,11 @@ const prisma = new PrismaClient({
 ```
 
 ### 2. Monitor Slow Queries
+
 Check Neon dashboard for slow queries and add indexes if needed.
 
 ### 3. Enable Query Logging (temporarily)
+
 ```typescript
 const prisma = new PrismaClient({
   log: ['query', 'error', 'warn'],

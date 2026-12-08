@@ -5,6 +5,7 @@ Follow these steps in order. Each step takes ~2-5 minutes.
 ---
 
 ## Before You Start
+
 - [ ] **Time needed:** ~30 minutes total
 - [ ] **Risk level:** Low (we backup first, old database stays online)
 - [ ] **Recommended time:** During low-traffic hours
@@ -19,6 +20,7 @@ npm run db:backup
 ```
 
 **What this does:**
+
 - Creates `backups/madabingo_backup_[timestamp].sql.gz`
 - This is your safety net!
 
@@ -46,11 +48,13 @@ npm run db:backup
 On the Neon project page, you'll see connection details.
 
 ### Find the Pooled Connection String
+
 Look for: `postgres://[user]:[pass]@[host]/[db]?sslmode=require`
 
 Copy this → You'll use it as `DATABASE_URL`
 
 ### Find the Direct Connection String
+
 - Click the dropdown that says "Pooled connection"
 - Select "Direct connection"
 - Copy this → You'll use it as `DIRECT_URL`
@@ -62,20 +66,21 @@ Copy this → You'll use it as `DATABASE_URL`
 ## Step 4: Update Environment Variables ⏱️ ~2 min
 
 ### Local Environment
+
 Edit `apps/backend/.env`:
 
 ```env
 # Comment out old Render database (keep as backup)
-# DATABASE_URL="postgresql://madabingo_user:Y3Lbz9YxkWZ4Ssmwvm4NPKGH89kyPs6V@dpg-d9l6hfrm8hqs739bm19g-a.oregon-postgres.render.com:5432/madabingo"
-# DIRECT_URL="postgresql://madabingo_user:Y3Lbz9YxkWZ4Ssmwvm4NPKGH89kyPs6V@dpg-d9l6hfrm8hqs739bm19g-a.oregon-postgres.render.com:5432/madabingo"
+# DATABASE_URL="postgresql://madabingo_user:YOUR_PASSWORD@dpg-d9l6hfrm8hqs739bm19g-a.oregon-postgres.render.com:5432/madabingo"
+# DIRECT_URL="postgresql://madabingo_user:YOUR_PASSWORD@dpg-d9l6hfrm8hqs739bm19g-a.oregon-postgres.render.com:5432/madabingo"
 
 # Paste your Neon strings here
 DATABASE_URL="YOUR_NEON_POOLED_STRING_HERE"
 DIRECT_URL="YOUR_NEON_DIRECT_STRING_HERE"
 
 # Keep everything else the same
-JWT_SECRET="mada-bingo-dev-secret"
-BOT_TOKEN="8643757251:AAEp5dRCld3yQTCpND8h5xV78M7M_vhauEU"
+JWT_SECRET="YOUR_LONG_RANDOM_SECRET"
+BOT_TOKEN="YOUR_BOT_TOKEN"
 BOT_USERNAME="f_bingobot"
 MINI_APP_URL="https://bingobot-mini-app.vercel.app/"
 PORT=3000
@@ -96,6 +101,7 @@ npx prisma migrate deploy
 ```
 
 **What you'll see:**
+
 ```
 ✓ Migration 20250101000000_add_round_winners applied
 ✓ Migration 20260804221200_add_round_winners applied
@@ -150,6 +156,7 @@ npx prisma studio
 This opens in browser (usually `http://localhost:5555`)
 
 **Check these tables have data:**
+
 - ✅ `Player` - Should show your users
 - ✅ `Wallet` - Should show wallet records
 - ✅ `GameRound` - Should show past games
@@ -169,6 +176,7 @@ npm run dev
 ```
 
 **Test these:**
+
 1. ✅ Server starts without errors
 2. ✅ Open Telegram bot → Send `/start`
 3. ✅ Bot responds correctly
@@ -225,18 +233,21 @@ Wait 2-3 minutes for deployment, then:
 ## 🎉 Migration Complete!
 
 ### What Changed:
+
 ✅ Database moved from Render → Neon
 ✅ Better performance and scaling
 ✅ More generous free tier
 ✅ All data preserved
 
 ### What Stayed the Same:
+
 ✅ Bot works exactly the same
 ✅ Admin panel unchanged
 ✅ All user data intact
 ✅ No code changes needed
 
 ### Keep Old Database for 1-2 Weeks
+
 Don't delete your Render database yet. Keep it as backup for 1-2 weeks while you monitor Neon.
 
 ---
@@ -258,22 +269,29 @@ Don't delete your Render database yet. Keep it as backup for 1-2 weeks while you
 ## Troubleshooting
 
 ### Error: "Connection timeout"
+
 **Fix:** Check Neon project is active (not suspended)
 
 ### Error: "SSL required"
+
 **Fix:** Ensure connection strings have `?sslmode=require`
 
 ### Error: "Migration failed"
+
 **Fix:** Database must be empty before migrations. Drop all tables in Neon and retry.
 
 ### Error: "Data restore failed"
-**Fix:** 
+
+**Fix:**
+
 1. Make sure migrations ran first
 2. Check backup file is not corrupted
 3. Try restoring table by table
 
 ### Bot not responding
+
 **Fix:**
+
 1. Check Render deployment logs
 2. Verify environment variables saved
 3. Restart the service manually

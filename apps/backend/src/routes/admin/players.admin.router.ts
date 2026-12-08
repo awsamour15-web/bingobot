@@ -224,9 +224,11 @@ router.delete('/:id/transactions/:txId', async (req: Request, res: Response): Pr
         TxType.admin_credit,
         TxType.deposit,
         TxType.bonus,
+        TxType.cashback,
         TxType.refund,
         TxType.referral_commission,
         TxType.ext_game_win,
+        TxType.ext_game_rollback,
       ];
       const debitTypes: TxType[] = [TxType.game_entry, TxType.admin_debit, TxType.withdrawal, TxType.ext_game_bet];
       const txType = transaction.type as TxType;
@@ -257,11 +259,22 @@ router.delete('/:id/transactions/:txId', async (req: Request, res: Response): Pr
       }
       // For rollback types or unknown types, just delete without balance change
 
-      // 3. If it's a bingo game_entry, also clean up the RoundEntry
+      // Only remove cartela entries after reversing every payment component
+      // and no other paid entries remain for this player/round.
       if (txType === TxType.game_entry && refId) {
-        await tx.roundEntry.deleteMany({
-          where: { round_id: refId, player_id: playerId },
+        const otherPaymentComponents = await tx.transaction.count({
+          where: {
+            id: { not: txId },
+            type: TxType.game_entry,
+            reference_id: refId,
+            wallet: { player_id: playerId },
+          },
         });
+        if (otherPaymentComponents === 0) {
+          await tx.roundEntry.deleteMany({
+            where: { round_id: refId, player_id: playerId },
+          });
+        }
       }
 
       // 4. If it's a bingo game_win, also clean up the RoundWinner

@@ -3,6 +3,7 @@
 ## Overview
 
 This project has 3 parts to deploy:
+
 1. **Backend** (Express + Socket.IO) → Railway or Render
 2. **Mini App** (React frontend) → Vercel
 3. **Admin Panel** (React frontend) → Vercel
@@ -17,7 +18,7 @@ This project has 3 parts to deploy:
 4. Enter a username (must end in `bot`, e.g. `mada_bingo_bot`)
 5. BotFather will give you a token like:
    ```
-   8643757251:AAEp5dRCld3yQTCpND8h5xV78M7M_vhauEU
+   YOUR_BOT_TOKEN
    ```
 6. **Save this token** — you will need it in Step 4
 
@@ -48,6 +49,7 @@ Your `.env` already has an Aiven PostgreSQL URL. If you want a new one:
 3. Copy the connection string
 
 Run migrations before starting the backend:
+
 ```bash
 cd apps/backend
 pnpm db:generate
@@ -189,29 +191,33 @@ Redeploy the backend after updating env vars.
 
 ## Quick Reference — URLs to Save
 
-| Service    | URL Example                              |
-|------------|------------------------------------------|
-| Backend    | `https://your-app.up.railway.app`        |
-| Mini App   | `https://your-mini-app.vercel.app`       |
-| Admin      | `https://your-admin.vercel.app`          |
-| Bot Link   | `https://t.me/your_bot_username`         |
-| Mini App   | `https://t.me/your_bot_username/app`     |
+| Service  | URL Example                          |
+| -------- | ------------------------------------ |
+| Backend  | `https://your-app.up.railway.app`    |
+| Mini App | `https://your-mini-app.vercel.app`   |
+| Admin    | `https://your-admin.vercel.app`      |
+| Bot Link | `https://t.me/your_bot_username`     |
+| Mini App | `https://t.me/your_bot_username/app` |
 
 ---
 
 ## Troubleshooting
 
 **Bot not responding?**
+
 - Check `BOT_TOKEN` is correct in backend env vars
 - Make sure the backend is running (check Railway/Render logs)
 
 **Mini App not opening?**
+
 - Check the Web App URL in BotFather matches your Vercel URL exactly
 - The URL must be HTTPS
 
 **Database errors?**
+
 - Run `pnpm db:migrate` to apply migrations
 - Check `DATABASE_URL` is correct
 
 **CORS errors in browser?**
+
 - Add your frontend URLs to the CORS config in `apps/backend/src/index.ts`

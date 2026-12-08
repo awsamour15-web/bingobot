@@ -11,11 +11,11 @@ const router: RouterType = Router();
 
 router.use(jwtAuthMiddleware);
 
-// Helper: map round status + winner to result string
-function toResult(status: string, playerId: string, winnerPlayerId: string | null): HistoryEntry['result'] {
+// Helper: map round status + per-player winner row to result string
+function toResult(status: string, playerWon: boolean): HistoryEntry['result'] {
   if (status === 'cancelled') return 'cancelled';
   if (status === 'void') return 'void';
-  if (winnerPlayerId === playerId) return 'win';
+  if (playerWon) return 'win';
   return 'loss';
 }
 
@@ -33,7 +33,9 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
     prisma.roundEntry.findMany({
       where: { player_id: playerId },
       include: {
-        round: true,
+        round: {
+          include: { round_winners: { where: { player_id: playerId }, take: 1 } },
+        },
       },
       orderBy: { round: { ended_at: 'desc' } },
       skip,
@@ -44,8 +46,9 @@ router.get('/', async (req: Request, res: Response): Promise<void> => {
 
   const items: HistoryEntry[] = entries.map((entry) => {
     const round = entry.round;
-    const result = toResult(round.status, playerId, round.winner_player_id);
-    const prize = result === 'win' ? Number(round.derash) : 0;
+    const ownWinner = round.round_winners[0];
+    const result = toResult(round.status, ownWinner !== undefined);
+    const prize = result === 'win' ? Number(ownWinner?.split_amount ?? 0) : 0;
 
     return {
       roundId: round.id,
@@ -83,6 +86,7 @@ router.get('/:roundId', async (req: Request, res: Response): Promise<void> => {
           called_numbers: {
             orderBy: { sequence_index: 'asc' },
           },
+          round_winners: { where: { player_id: playerId }, take: 1 },
         },
       },
     },
@@ -95,8 +99,9 @@ router.get('/:roundId', async (req: Request, res: Response): Promise<void> => {
 
   const entry = entries[0]!;
   const round = entry.round;
-  const result = toResult(round.status, playerId, round.winner_player_id);
-  const prize = result === 'win' ? Number(round.derash) : 0;
+  const ownWinner = round.round_winners[0];
+  const result = toResult(round.status, ownWinner !== undefined);
+  const prize = result === 'win' ? Number(ownWinner?.split_amount ?? 0) : 0;
 
   // Fetch cartela grids for all cartelas the player has in this round
   const cartelaNumbers = entries.map((e) => e.cartela_number);

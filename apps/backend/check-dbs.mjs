@@ -1,21 +1,22 @@
 import { PrismaClient } from '@prisma/client';
 
-const RENDER_URL = 'postgresql://madabingo_user:Y3Lbz9YxkWZ4Ssmwvm4NPKGH89kyPs6V@dpg-d9l6hfrm8hqs739bm19g-a.oregon-postgres.render.com:5432/madabingo';
-const NEON_URL = 'postgresql://neondb_owner:npg_haZGQOu3M1jT@ep-raspy-sound-axdqg09y-pooler.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require';
+const RENDER_URL = process.env.RENDER_DATABASE_URL;
+const NEON_URL = process.env.NEON_DATABASE_URL;
 
 async function checkDB(name, url) {
   const prisma = new PrismaClient({ datasources: { db: { url } } });
   try {
-    const [players, wallets, transactions, gameRounds, agents, pendingDeposits, pendingWithdrawals, admins] = await Promise.all([
-      prisma.player.count(),
-      prisma.wallet.count(),
-      prisma.transaction.count(),
-      prisma.gameRound.count(),
-      prisma.agent.count(),
-      prisma.pendingDeposit.count(),
-      prisma.pendingWithdrawal.count(),
-      prisma.admin.count(),
-    ]);
+    const [players, wallets, transactions, gameRounds, agents, pendingDeposits, pendingWithdrawals, admins] =
+      await Promise.all([
+        prisma.player.count(),
+        prisma.wallet.count(),
+        prisma.transaction.count(),
+        prisma.gameRound.count(),
+        prisma.agent.count(),
+        prisma.pendingDeposit.count(),
+        prisma.pendingWithdrawal.count(),
+        prisma.admin.count(),
+      ]);
     console.log(`\n✅ ${name}: CONNECTED`);
     console.log(`   players:          ${players}`);
     console.log(`   wallets:          ${wallets}`);
@@ -33,7 +34,9 @@ async function checkDB(name, url) {
   }
 }
 
-console.log('Checking both databases...');
-await checkDB('RENDER DB', RENDER_URL);
-await checkDB('NEON DB  ', NEON_URL);
+console.log('Checking configured databases...');
+if (RENDER_URL) await checkDB('RENDER DB', RENDER_URL);
+else console.log('RENDER DB: skipped (RENDER_DATABASE_URL not set)');
+if (NEON_URL) await checkDB('NEON DB  ', NEON_URL);
+else console.log('NEON DB  : skipped (NEON_DATABASE_URL not set)');
 console.log('\nDone.');

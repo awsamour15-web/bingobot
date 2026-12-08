@@ -1184,17 +1184,12 @@ describe('Property 11: Round status and ended_at are updated on distribution', (
             },
             transaction: { create: vi.fn().mockResolvedValue({}) },
             gameRound: {
-              findMany: vi.fn().mockResolvedValue([{ id: roundId, status: 'active', derash: '1000' }]),
-              update: vi
-                .fn()
-                .mockImplementation(
-                  async (args: { where: { id: string }; data: { status: string; ended_at: Date } }) => {
-                    // Verify that ended_at is a valid date
-                    expect(args.data.status).toBe('completed');
-                    expect(args.data.ended_at).toBeInstanceOf(Date);
-                    return { id: roundId, status: 'completed', ended_at: args.data.ended_at };
-                  },
-                ),
+              updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+              findUnique: vi.fn().mockResolvedValue({ derash: '1000' }),
+              update: vi.fn().mockImplementation(async (args: { where: { id: string }; data: { ended_at: Date } }) => {
+                expect(args.data.ended_at).toBeInstanceOf(Date);
+                return { id: roundId, status: 'completed', ended_at: args.data.ended_at };
+              }),
             },
           };
           (prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction = vi
@@ -1212,7 +1207,11 @@ describe('Property 11: Round status and ended_at are updated on distribution', (
           // Timer fires → distributeWinnings called
           await vi.runAllTimersAsync();
 
-          // Verify gameRound.update was called (and the spy inside verified ended_at)
+          // Verify atomic status claim + completion metadata were both persisted.
+          expect(mockTx.gameRound.updateMany).toHaveBeenCalledWith({
+            where: { id: roundId, status: 'active' },
+            data: { status: 'completed' },
+          });
           expect(mockTx.gameRound.update).toHaveBeenCalled();
         },
       ),
@@ -1292,7 +1291,8 @@ describe('Property 12: Winner records are persisted for every verified winner', 
             },
             transaction: { create: vi.fn().mockResolvedValue({}) },
             gameRound: {
-              findMany: vi.fn().mockResolvedValue([{ id: roundId, status: 'active', derash: '1000' }]),
+              updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+              findUnique: vi.fn().mockResolvedValue({ derash: '1000' }),
               update: vi.fn().mockResolvedValue({}),
             },
           };
@@ -1446,7 +1446,8 @@ describe('Property 13: Telegram notifications are sent per winner with correct a
           wallet: { findMany: vi.fn().mockResolvedValue([{ id: 'wallet-1' }]), update: vi.fn().mockResolvedValue({}) },
           transaction: { create: vi.fn().mockResolvedValue({}) },
           gameRound: {
-            findMany: vi.fn().mockResolvedValue([{ id: roundId, status: 'active', derash: '500' }]),
+            updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+            findUnique: vi.fn().mockResolvedValue({ derash: '500' }),
             update: vi.fn().mockResolvedValue({}),
           },
         };
@@ -1515,12 +1516,12 @@ describe('Property 14: Distribution is aborted when round is no longer active', 
           const walletUpdateSpy = vi.fn();
 
           const mockTx = {
-            // At distribution time, round is no longer active — this causes early return
+            // Atomic claim fails because another process already finalized.
             $queryRaw: vi.fn().mockResolvedValue([{ id: roundId, status: nonActiveStatus, derash: '1000' }]),
             roundWinner: { createMany: createManySpy },
             wallet: { update: walletUpdateSpy },
             transaction: { create: vi.fn().mockResolvedValue({}) },
-            gameRound: { update: vi.fn().mockResolvedValue({}) },
+            gameRound: { updateMany: vi.fn().mockResolvedValue({ count: 0 }), update: vi.fn().mockResolvedValue({}) },
           };
 
           (prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction = vi
@@ -1561,7 +1562,7 @@ describe('Property 14: Distribution is aborted when round is no longer active', 
           roundWinner: { createMany: createManySpy },
           wallet: { update: vi.fn() },
           transaction: { create: vi.fn() },
-          gameRound: { update: vi.fn() },
+          gameRound: { updateMany: vi.fn().mockResolvedValue({ count: 0 }), update: vi.fn() },
         };
 
         (prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction = vi

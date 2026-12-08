@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "pnpm --filter @mada/shared build && pnpm --filter !@mada/shared -r build",
+    "dev": "pnpm --filter @mada/backend dev",
     "lint": "eslint . --ext .ts,.tsx",
     "format": "prettier --write .",
     "type-check": "pnpm -r type-check",
@@ -12,15 +13,22 @@
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
-    "eslint": "^8.57.0",
-    "eslint-config-prettier": "^9.1.0",
-    "eslint-plugin-prettier": "^5.2.1",
-    "prettier": "^3.3.3",
-    "typescript": "^5.5.4"
+    "eslint": "^8.57.1",
+    "eslint-config-prettier": "^9.1.2",
+    "eslint-plugin-prettier": "^5.5.7",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
   },
   "engines": {
     "node": "22.11.0",
     "pnpm": ">=9.0.0"
   },
-  "packageManager": "pnpm@9.0.0"
+  "packageManager": "pnpm@9.0.0",
+  "pnpm": {
+    "overrides": {
+      "body-parser@<1.20.9": "1.20.9",
+      "path-to-regexp@<0.1.13": "0.1.13",
+      "ws@>=8.0.0 <8.23.0": ">=8.23.0"
+    }
+  }
 }

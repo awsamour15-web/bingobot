@@ -152,14 +152,18 @@ async function distributeWinnings(roundId: string, winners: Map<string, { cartel
     // and return early, making this safe in multi-instance deployments.
     await prisma.$transaction(
       async (tx) => {
-        // 1. Lock the round row — distributed mutex across all instances
-        const rounds = await tx.gameRound.findMany({
-          where: { id: roundId },
-          select: { id: true, status: true, derash: true },
+        // 1. Atomically claim active → completed. PostgreSQL serializes
+        // concurrent claims; losers re-evaluate status and return. This is a
+        // distributed mutex across all instances. If later work fails, the
+        // whole transaction rolls back.
+        const { count: claimCount } = await tx.gameRound.updateMany({
+          where: { id: roundId, status: GameStatus.active },
+          data: { status: GameStatus.completed },
         });
-        const round = rounds[0];
-        // Guard: if another instance already completed this round, bail out
-        if (!round || round.status !== GameStatus.active) return;
+        if (claimCount === 0) return;
+
+        const round = await tx.gameRound.findUnique({ where: { id: roundId }, select: { derash: true } });
+        if (!round) return;
 
         const derash = Math.round(Number(round.derash)); // work in integer birr units
         const winnerCount = winnersSnapshot.size;
@@ -202,12 +206,11 @@ async function distributeWinnings(roundId: string, winners: Map<string, { cartel
           });
         }
 
-        // 4. Update GameRound — marks it completed so no other instance can re-enter
+        // 4. Complete metadata for the already-atomically-claimed round.
         const smallestWinner = winnersSnapshot.get(smallestId)!;
         await tx.gameRound.update({
           where: { id: roundId },
           data: {
-            status: GameStatus.completed,
             winner_player_id: smallestId,
             winner_cartela_number: smallestWinner.cartelaNumber,
             ended_at: new Date(),

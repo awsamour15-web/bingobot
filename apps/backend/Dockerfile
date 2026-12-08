@@ -1,4 +1,4 @@
-FROM node:20-slim AS base
+FROM node:22-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 RUN npm install -g pnpm
 
@@ -24,7 +24,7 @@ RUN pnpm --filter @mada/backend exec prisma generate
 RUN pnpm --filter @mada/backend exec tsc
 
 # ── Runtime stage ─────────────────────────────────────────────────────────────
-FROM node:20-slim AS runner
+FROM node:22-slim AS runner
 RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 RUN npm install -g pnpm
 WORKDIR /app
@@ -51,4 +51,4 @@ WORKDIR /app/apps/backend
 # giving a clear error in logs rather than a silent OOM kill.
 ENV NODE_OPTIONS="--max-old-space-size=400"
 
-CMD ["node", "dist/index.js"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/index.js"]

@@ -48,7 +48,7 @@ async function sendCouponAnnouncement(schedule: CouponSchedule): Promise<void> {
     `💰 Get *${schedule.coupon_amount} ETB* FREE!\n\n` +
     `🎟️ Coupon Code: \`${schedule.coupon_code}\`${schedule.coupon_description ? `\n\n📝 ${schedule.coupon_description}` : ''}\n\n` +
     `⚡ Open Mada Bingo and enter this code in the game lobby to claim your bonus!\n\n` +
-    `🎮 Good luck and have fun playing!`;
+    `🎮 ${playLink}\n\nGood luck and have fun playing!`;
 
   // Resolve targets — if __bot_broadcast__ send to all players
   const chatIds: string[] = [];
@@ -115,7 +115,11 @@ async function activateCouponNow(couponCode: string): Promise<void> {
   console.log(`[CouponScheduler] Coupon "${couponCode}" is now active`);
 }
 
+let couponTickRunning = false;
+
 async function tick(): Promise<void> {
+  if (couponTickRunning) return;
+  couponTickRunning = true;
   try {
     const schedules = await loadSchedules();
     const now = new Date();
@@ -146,6 +150,8 @@ async function tick(): Promise<void> {
     }
   } catch (err) {
     console.error('[CouponScheduler] tick error:', err);
+  } finally {
+    couponTickRunning = false;
   }
 }
 

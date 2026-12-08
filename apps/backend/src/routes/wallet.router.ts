@@ -1,6 +1,14 @@
 // Wallet endpoints — transaction history, deposit, withdraw
 // Requirements: 6.2, 6.3, 6.4, 6.5, 6.6, 8.3
 
+function hasCouponNote(note: string | null, code: string): boolean {
+  if (!note) return false;
+  const marker = `COUPON:${code}`;
+  if (note === marker) return true;
+  const suffix = note.slice(marker.length, marker.length + 1);
+  return note.startsWith(marker) && (suffix === ' ' || suffix === '—' || suffix === '-' || suffix === ':');
+}
+
 import { Router, type Request, type Response, type Router as RouterType } from 'express';
 import rateLimit from 'express-rate-limit';
 import { TxType, WalletType } from '@mada/shared';
@@ -551,26 +559,29 @@ router.post('/redeem-coupon', couponRateLimit, async (req: Request, res: Respons
   const wallets = await prisma.wallet.findMany({ where: { player_id: playerId }, select: { id: true } });
   const walletIds = wallets.map((w) => w.id);
 
-  const alreadyUsed = await prisma.transaction.findFirst({
+  const alreadyUsedCandidates = await prisma.transaction.findMany({
     where: {
       wallet_id: { in: walletIds },
       type: TxType.bonus,
       note: { contains: `COUPON:${normalizedCode}` },
     },
+    select: { note: true },
   });
-  if (alreadyUsed) {
+  if (alreadyUsedCandidates.some((tx) => hasCouponNote(tx.note, normalizedCode))) {
     res.status(409).json({ error: 'ALREADY_REDEEMED', message: 'You have already used this coupon' });
     return;
   }
 
   // Check global usage count if maxUses is set
   if (coupon.maxUses !== null) {
-    const globalUses = await prisma.transaction.count({
+    const globalUseCandidates = await prisma.transaction.findMany({
       where: {
         type: TxType.bonus,
         note: { contains: `COUPON:${normalizedCode}` },
       },
+      select: { note: true },
     });
+    const globalUses = globalUseCandidates.filter((tx) => hasCouponNote(tx.note, normalizedCode)).length;
     if (globalUses >= coupon.maxUses) {
       res.status(410).json({ error: 'COUPON_EXHAUSTED', message: 'This coupon has reached its maximum uses' });
       return;
@@ -697,17 +708,22 @@ router.get('/available-coupons', async (req: Request, res: Response): Promise<vo
     const results = await Promise.all(
       coupons.map(async (c) => {
         // Check if this player already redeemed it
-        const alreadyUsed =
-          walletIds.length > 0 &&
-          (await prisma.transaction.count({
-            where: { wallet_id: { in: walletIds }, type: TxType.bonus, note: { contains: `COUPON:${c.code}` } },
-          })) > 0;
+        const alreadyUsedCandidates =
+          walletIds.length > 0
+            ? await prisma.transaction.findMany({
+                where: { wallet_id: { in: walletIds }, type: TxType.bonus, note: { contains: `COUPON:${c.code}` } },
+                select: { note: true },
+              })
+            : [];
+        const alreadyUsed = alreadyUsedCandidates.some((tx) => hasCouponNote(tx.note, c.code));
         if (alreadyUsed) return null;
 
         if (c.maxUses === null) return { ...c, usedCount: 0, exhausted: false };
-        const usedCount = await prisma.transaction.count({
+        const globalUseCandidates = await prisma.transaction.findMany({
           where: { type: TxType.bonus, note: { contains: `COUPON:${c.code}` } },
+          select: { note: true },
         });
+        const usedCount = globalUseCandidates.filter((tx) => hasCouponNote(tx.note, c.code)).length;
         return { ...c, usedCount, exhausted: usedCount >= c.maxUses };
       }),
     );

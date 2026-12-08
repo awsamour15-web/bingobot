@@ -150,9 +150,13 @@ export const GameRoundService = {
     try {
       await prisma.$transaction(
         async (tx) => {
+          // Serialize joins for this round so capacity, per-player, and
+          // availability checks cannot race with another selection.
+          await tx.$queryRaw`SELECT id FROM game_rounds WHERE id = ${roundId} FOR UPDATE`;
+
           const round = await tx.gameRound.findUnique({
             where: { id: roundId },
-            select: { id: true, status: true, stake: true, commission_pct: true },
+            select: { id: true, status: true, stake: true, commission_pct: true, max_players: true },
           });
 
           if (!round) throw new RoundNotFoundError(roundId);
@@ -186,6 +190,15 @@ export const GameRoundService = {
           if (currentCount + newCartelaNumbers.length > maxAllowed) {
             throw Object.assign(new Error(`You can only select up to ${maxAllowed} cartela(s) per round`), {
               code: 'MAX_CARTELA_LIMIT',
+            });
+          }
+
+          const totalRoundEntries = await tx.roundEntry.count({
+            where: { round_id: roundId, is_watching: false },
+          });
+          if (round.max_players > 0 && totalRoundEntries + newCartelaNumbers.length > round.max_players) {
+            throw Object.assign(new Error(`Round capacity reached (${round.max_players} cartela slots)`), {
+              code: 'ROUND_CAPACITY',
             });
           }
 
@@ -422,44 +435,9 @@ export const GameRoundService = {
       const totalStake = stake * cartelas.length;
 
       try {
-        await prisma.$transaction(async (tx) => {
-          const wallets = await tx.wallet.findMany({
-            where: { player_id: playerId, type: { in: ['play', 'main'] as any } },
-            select: { id: true, type: true, balance: true },
-          });
-          const playWallet = wallets.find((w) => w.type === 'play');
-          const mainWallet = wallets.find((w) => w.type === 'main');
-          const playBalance = Number(playWallet?.balance ?? 0);
-          const mainBalance = Number(mainWallet?.balance ?? 0);
-
-          if (playBalance + mainBalance < totalStake) {
-            // Insufficient — remove all their cartelas
-            await tx.roundEntry.deleteMany({
-              where: { round_id: roundId, player_id: playerId },
-            });
-            removedPlayers.push(playerId);
-            return;
-          }
-
-          // Deduct play wallet first, then main
-          let remaining = totalStake;
-          const playDebit = Math.min(playBalance, remaining);
-          remaining -= playDebit;
-          const mainDebit = remaining;
-
-          if (playDebit > 0 && playWallet) {
-            await tx.wallet.update({ where: { id: playWallet.id }, data: { balance: { decrement: playDebit } } });
-            await tx.transaction.create({
-              data: { wallet_id: playWallet.id, type: TxType.game_entry, amount: playDebit, reference_id: roundId },
-            });
-          }
-          if (mainDebit > 0 && mainWallet) {
-            await tx.wallet.update({ where: { id: mainWallet.id }, data: { balance: { decrement: mainDebit } } });
-            await tx.transaction.create({
-              data: { wallet_id: mainWallet.id, type: TxType.game_entry, amount: mainDebit, reference_id: roundId },
-            });
-          }
-        });
+        // Shared atomic wallet path: locks wallets, rechecks current balances,
+        // debits play-first + main atomically, and records all ledger entries.
+        await WalletService.debitDual(playerId, totalStake, TxType.game_entry, roundId);
       } catch (err) {
         console.error(`[GameRoundService] Payment failed for player ${playerId} in round ${roundId}:`, err);
         removedPlayers.push(playerId);
@@ -490,32 +468,52 @@ export const GameRoundService = {
 
     if (!round) throw new RoundNotFoundError(roundId);
 
+    if (round.status !== GameStatus.pending && round.status !== GameStatus.active) {
+      throw new Error(`Cannot cancel round in status ${round.status}`);
+    }
+
+    const wasActive = round.status === GameStatus.active;
+
+    // Claim cancellation atomically. Only pending/active rounds can be
+    // cancelled; completed, void, or already-cancelled rounds cannot be
+    // refunded a second time.
+    const { count } = await prisma.gameRound.updateMany({
+      where: { id: roundId, status: { in: [GameStatus.pending, GameStatus.active] } },
+      data: { status: GameStatus.cancelled, ended_at: new Date() },
+    });
+    if (count === 0) throw new Error('Round was concurrently updated; cancellation not applied');
+
     // Stop the NCE timer if running
     nce.stop(roundId);
 
-    // Mark round as cancelled
-    await prisma.gameRound.update({
-      where: { id: roundId },
-      data: { status: GameStatus.cancelled, ended_at: new Date() },
-    });
+    // Pending rounds have not collected stakes. Active rounds have. (For
+    // active rounds, insufficient-funds entries were removed at round start.)
+    if (wasActive) {
+      const stake = Number(round.stake);
 
-    const stake = Number(round.stake);
+      // Reconstruct actual play/main sources from immutable game_entry ledger
+      // records. Never invent refunds for unpaid or already-finalized rounds.
+      const { buildRoundRefundCredits } = await import('./round-refunds.js');
+      const refunds = await buildRoundRefundCredits(roundId, round.round_entries, stake, 'Round cancelled by admin');
+      const results = await Promise.allSettled(
+        refunds.map(async (refund) => {
+          await WalletService.credit(
+            refund.playerId,
+            refund.walletType,
+            refund.amount,
+            TxType.refund,
+            refund.referenceId,
+            refund.note,
+          );
+        }),
+      );
 
-    // Refund all paying entries — return to the wallet type they paid from
-    // Since payment uses play-first then main, refund back to play wallet
-    // (play wallet is the primary game wallet; this matches user expectation)
-    await Promise.all(
-      round.round_entries.map(async (entry) => {
-        await WalletService.credit(
-          entry.player_id,
-          WalletType.play,
-          stake,
-          TxType.refund,
-          roundId,
-          'Round cancelled by admin',
-        );
-      }),
-    );
+      const failed = results.filter((result) => result.status === 'rejected');
+      if (failed.length > 0) {
+        console.error(`[GameRoundService] ${failed.length} cancellation refund(s) failed for round ${roundId}`);
+        throw new Error(`Cancellation recorded but ${failed.length} refund(s) failed; reconciliation required`);
+      }
+    }
 
     // Notify WebSocket layer
     if (GameRoundService._onRoundCancelled) {

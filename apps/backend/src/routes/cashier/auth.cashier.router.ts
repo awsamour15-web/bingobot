@@ -3,11 +3,20 @@
 import { Router, type Request, type Response, type Router as RouterType } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import rateLimit from 'express-rate-limit';
 import prisma from '../../lib/prisma.js';
 
 const router: RouterType = Router();
 
-router.post('/login', async (req: Request, res: Response): Promise<void> => {
+const cashierLoginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'TOO_MANY_REQUESTS', message: 'Too many login attempts. Try again in 15 minutes.' },
+});
+
+router.post('/login', cashierLoginRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const { username, password } = req.body as { username?: string; password?: string };
 
   if (!username || !password) {

@@ -6,7 +6,7 @@ import { GameRoundService } from './game-round.service.js';
 import { nce } from './nce.service.js';
 import { GameStatus, WinPattern } from '@mada/shared';
 import { MockPlayerBotService } from './mock-player-bot.service.js';
-import { getConfigInt, getConfigFloat, getConfigBool, getConfigOrDefault, setConfig } from '../lib/config-cache.js';
+import { getConfigInt, getConfigFloat, getConfigBool, getConfigOrDefault } from '../lib/config-cache.js';
 
 // Default auto round stakes (comma-separated) used when `auto_round_stakes` config is unset
 const DEFAULT_AUTO_ROUND_STAKES = '10,20,50';
@@ -107,7 +107,6 @@ export const RoundScheduler = {
 
   start(): void {
     console.log('[Scheduler] Starting round scheduler');
-    void setConfig('call_interval_ms', '3000');
     // Run first tick immediately; start recovery after it completes so any rounds
     // it starts aren't double-started by recoverActiveRounds.
     void RoundScheduler.tick().then(() => {
@@ -200,22 +199,11 @@ export const RoundScheduler = {
         );
 
         if (ticks >= STUCK_TICK_THRESHOLD) {
-          console.warn(`[Scheduler] Round ${round.id} stuck for ${ticks} ticks — force-voiding`);
+          console.warn(`[Scheduler] Round ${round.id} stuck for ${ticks} ticks — force-voiding with refunds`);
           stuckRoundTicks.delete(round.id);
           try {
-            await prisma.gameRound.update({
-              where: { id: round.id },
-              data: { status: GameStatus.void, ended_at: new Date() },
-            });
+            await nce.voidRound(round.id);
             console.log(`[Scheduler] Force-voided stuck round ${round.id}`);
-            try {
-              const { GameRoundService } = await import('./game-round.service.js');
-              if (GameRoundService._onRoundVoidEmpty) {
-                await GameRoundService._onRoundVoidEmpty(round.id);
-              }
-            } catch (notifyErr) {
-              console.error(`[Scheduler] Failed to notify clients of force-void for round ${round.id}:`, notifyErr);
-            }
           } catch (voidErr) {
             console.error(`[Scheduler] Failed to force-void stuck round ${round.id}:`, voidErr);
           }

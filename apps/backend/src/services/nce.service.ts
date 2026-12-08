@@ -490,6 +490,11 @@ export class NumberCallingEngine {
 
   // ─── Private helpers ─────────────────────────────────────────────────────────
 
+  /** Public scheduler/admin recovery path using the same refund-safe void flow. */
+  async voidRound(roundId: string): Promise<void> {
+    await this.triggerVoid(roundId);
+  }
+
   /**
    * Execute the void flow:
    * 1. Mark the round as void.
@@ -498,10 +503,11 @@ export class NumberCallingEngine {
    * 3. Invoke the onRoundVoid callback for WebSocket broadcast.
    */
   private async triggerVoid(roundId: string): Promise<void> {
-    await prisma.gameRound.update({
-      where: { id: roundId },
+    const { count } = await prisma.gameRound.updateMany({
+      where: { id: roundId, status: GameStatus.active },
       data: { status: GameStatus.void, ended_at: new Date() },
     });
+    if (count === 0) return;
 
     // Clear all per-round caches
     this.gridCache.delete(roundId);
@@ -519,19 +525,28 @@ export class NumberCallingEngine {
 
     const stake = Number(round.stake);
 
-    // Sequential refunds — safer than Promise.all under DB pool pressure
-    for (const entry of entries) {
+    // Sequential refunds — safer than Promise.all under DB pool pressure.
+    // Reconstruct actual play/main sources; never invent refunds for unpaid
+    // entries. Original payment rows are immutable and already recorded.
+    const { buildRoundRefundCredits } = await import('./round-refunds.js');
+    const refunds = await buildRoundRefundCredits(
+      roundId,
+      entries,
+      stake,
+      'Round voided — no winner after all 75 numbers called',
+    );
+    for (const refund of refunds) {
       try {
         await WalletService.credit(
-          entry.player_id,
-          WalletType.play,
-          stake,
+          refund.playerId,
+          refund.walletType,
+          refund.amount,
           TxType.refund,
-          roundId,
-          'Round voided — no winner after all 75 numbers called',
+          refund.referenceId,
+          refund.note,
         );
       } catch (err) {
-        console.error(`[NCE] Failed to refund player ${entry.player_id} for void round ${roundId}:`, err);
+        console.error(`[NCE] Failed to refund player ${refund.playerId} for void round ${roundId}:`, err);
       }
     }
 
@@ -539,9 +554,10 @@ export class NumberCallingEngine {
       await this.onRoundVoid(roundId);
     }
 
-    // Immediately create the next pending round for this stake
+    // Immediately create the next pending round for this stake after cooldown
     import('./round-scheduler.service.js')
-      .then(({ RoundScheduler }) => {
+      .then(({ RoundScheduler, recordStakeEnded }) => {
+        recordStakeEnded(Number(round.stake));
         void RoundScheduler.ensureRoundsExist();
       })
       .catch(() => {});

@@ -649,7 +649,6 @@ export default function LiveGameScreen() {
   }, []);
 
   const toggleManualMode = useCallback(() => {
-    if (myCartelas.length > 2) return; // disabled for more than 2 cartelas
     setManualMode((v) => {
       if (!v) {
         // switching to manual — reset manual marks
@@ -658,7 +657,7 @@ export default function LiveGameScreen() {
       }
       return !v;
     });
-  }, [myCartelas.length]);
+  }, []);
 
   const handleManualMark = useCallback(
     (val: number) => {

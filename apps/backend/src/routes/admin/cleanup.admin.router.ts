@@ -93,11 +93,15 @@ router.post('/run', async (req, res) => {
         await prisma.calledNumber.deleteMany({ where: { round_id: { in: oldBingoIds } } })
       ).count;
       results.round_winners = (await prisma.roundWinner.deleteMany({ where: { round_id: { in: oldBingoIds } } })).count;
+      results.round_bonus_winners = (
+        await prisma.roundBonusWinner.deleteMany({ where: { round_id: { in: oldBingoIds } } })
+      ).count;
       results.bingo_rounds = (await prisma.gameRound.deleteMany({ where: { id: { in: oldBingoIds } } })).count;
     } else {
       results.round_entries = 0;
       results.called_numbers = 0;
       results.round_winners = 0;
+      results.round_bonus_winners = 0;
       results.bingo_rounds = 0;
     }
 

@@ -1,5 +1,6 @@
 // Telegram Bot notification dispatcher
 
+import type { Bot } from 'grammy';
 import { bot } from './index.js';
 import prisma from '../lib/prisma.js';
 import { getConfigOrDefault } from '../lib/config-cache.js';
@@ -16,13 +17,33 @@ async function getPlayerTelegramId(playerId: string): Promise<bigint | null> {
 }
 
 /** Send a message, swallowing errors silently (best-effort notifications) */
-async function trySend(_chatId: string, _text: string, _extra?: object): Promise<void> {
-  // Notifications disabled
+async function trySend(chatId: string, text: string, extra?: object): Promise<void> {
+  if (!bot || !chatId) return;
+  try {
+    type SendExtra = NonNullable<Parameters<Bot['api']['sendMessage']>[2]>;
+    const options = { ...(extra as SendExtra | undefined), parse_mode: 'HTML' } as SendExtra;
+    await bot.api.sendMessage(chatId, text, options);
+  } catch (err) {
+    console.error('[Notifications] send failed:', err instanceof Error ? err.message : String(err));
+  }
 }
 
-/** Send to a channel by its configured ID (if set) */
-async function tryBroadcastToChannel(_text: string): Promise<void> {
-  // Notifications disabled
+/** Send to a configured announcement channel (if one is available). */
+async function tryBroadcastToChannel(text: string): Promise<void> {
+  if (!bot) return;
+
+  let chatId = process.env['ANNOUNCEMENT_CHANNEL_ID'] ?? '';
+  if (!chatId) {
+    const target = await prisma.broadcastTarget
+      .findFirst({
+        where: { type: 'channel', is_active: true, channel_id: { not: null } },
+        select: { channel_id: true },
+      })
+      .catch(() => null);
+    chatId = target?.channel_id ?? (await getConfigOrDefault('required_channel', '').catch(() => ''));
+  }
+
+  if (chatId) await trySend(chatId, text);
 }
 
 // ─── Round start notification ─────────────────────────────────────────────────
@@ -31,8 +52,30 @@ async function tryBroadcastToChannel(_text: string): Promise<void> {
  * Notify all non-watching players in a round that it is starting.
  * Sent as a non-blocking background job — never awaited by the caller.
  */
-export async function notifyRoundStarting(_roundId: string, _stake: number): Promise<void> {
-  // Notifications disabled
+export async function notifyRoundStarting(roundId: string, stake: number): Promise<void> {
+  try {
+    if (!bot) return;
+    const round = await prisma.gameRound.findUnique({
+      where: { id: roundId },
+      include: { round_entries: { where: { is_watching: false }, select: { player_id: true } } },
+    });
+    if (!round) return;
+
+    const playerIds = [...new Set(round.round_entries.map((entry) => entry.player_id))];
+    if (playerIds.length === 0) return;
+    const players = await prisma.player.findMany({ where: { id: { in: playerIds } }, select: { telegram_id: true } });
+    const botUsername = process.env['BOT_USERNAME'] ?? 'f_bingobot';
+    const miniAppUrl = process.env['MINI_APP_URL'] ?? 'https://bingobot-mini-app.vercel.app/';
+    const text =
+      `🎮 <b>Round starting!</b>\n\nStake: <b>${stake} ETB</b>\n` +
+      `Open Mada Bingo to see called numbers.\n${miniAppUrl}\n@${botUsername}`;
+
+    for (const player of players) {
+      if (player.telegram_id != null) await trySend(player.telegram_id.toString(), text);
+    }
+  } catch (err) {
+    console.error('[Notifications] notifyRoundStarting error:', err);
+  }
 }
 
 // ─── Winner notification ──────────────────────────────────────────────────────

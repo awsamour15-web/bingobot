@@ -4,12 +4,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-import { createRequire } from 'module';
-
-const require = createRequire(import.meta.url);
-const { bingoCards } = require('./cartela.js') as {
-  bingoCards: Record<string, (number | string)[][]>;
-};
+import { bingoCards } from './cartela.js';
 
 const prisma = new PrismaClient();
 

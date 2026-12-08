@@ -42,7 +42,7 @@ router.post('/launch', async (req: Request, res: Response): Promise<void> => {
 
   const player = await prisma.player.findUnique({
     where: { id: playerId },
-    select: { username: true, is_suspended: true },
+    select: { id: true, is_suspended: true },
   });
 
   if (!player) {
@@ -60,7 +60,9 @@ router.post('/launch', async (req: Request, res: Response): Promise<void> => {
   try {
     const { gameUrl, sessionId } = await openGame({
       gameId,
-      playerLogin: player.username,
+      // Stable, non-reusable internal identity. Telegram usernames can change
+      // or be shared; provider login must not route money to another account.
+      playerLogin: playerId,
       currency: sessionCurrency,
       language: language ?? 'en',
       demo: demo ?? '0',
@@ -83,7 +85,7 @@ router.post('/launch', async (req: Request, res: Response): Promise<void> => {
         game_id: gameId,
         game_title: gameTitle,
         currency: sessionCurrency,
-        player_login: player.username,
+        player_login: playerId,
         status: 'active',
       },
     });

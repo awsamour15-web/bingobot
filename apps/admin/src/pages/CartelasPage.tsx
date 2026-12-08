@@ -111,7 +111,7 @@ function GridEditor({ value, onChange }: { value: number[]; onChange: (g: number
               onChange={(e) => set(i, e.target.value)}
               style={{ ...inputCss, textAlign: 'center', padding: '8px 4px', minHeight: 44 }}
               min={1}
-              max={99}
+              max={75}
             />
           ),
         )}

@@ -1,5 +1,7 @@
 // apps/backend — Express + Socket.IO server entry point
 
+import './lib/async-errors-init.js';
+
 // Load environment variables
 import 'dotenv/config';
 
@@ -62,11 +64,13 @@ import { PromotionScheduler } from './services/promotion-scheduler.service.js';
 import { CouponScheduler } from './services/coupon-scheduler.service.js';
 import { BackupService } from './services/backup.service.js';
 import { errorHandler, notFoundHandler, setupGlobalErrorHandlers } from './lib/error-handler.js';
+import { patchAsyncErrors } from './lib/async-errors.js';
 
 // Setup global error handlers for unhandled rejections and exceptions
 setupGlobalErrorHandlers();
 
 const app: Express = express();
+patchAsyncErrors(app);
 
 // Trust the first proxy (required on Render/Heroku/etc. for rate limiting and IP detection)
 app.set('trust proxy', 1);
@@ -124,6 +128,19 @@ app.use((req, res, next) => {
   }
   next();
 });
+// Signature-verified provider callbacks need original bytes. Register their
+// body parsers before the global JSON parser; body-parser otherwise marks the
+// request body as already consumed.
+app.use(
+  '/api/gregmorn/callback',
+  express.json({
+    verify: (req: express.Request & { rawBody?: string }, _res, buf) => {
+      req.rawBody = buf.toString('utf8');
+    },
+  }),
+);
+app.use('/api/astech/callback', express.raw({ type: '*/*' }));
+
 app.use(express.json());
 app.use(cookieParser());
 
@@ -136,21 +153,6 @@ const financialRateLimiter = rateLimit({
   message: { error: 'TOO_MANY_REQUESTS', message: 'Rate limit exceeded. Try again shortly.' },
 });
 
-// ─── Raw body capture for Gregmorn callback signature verification ────────────
-// Must be registered on the callback path only, before the global JSON parser
-// consumes the stream. We use express.json with a verify hook on that prefix.
-app.use(
-  '/api/gregmorn/callback',
-  express.json({
-    verify: (req: express.Request & { rawBody?: string }, _res, buf) => {
-      req.rawBody = buf.toString('utf8');
-    },
-  }),
-);
-
-// ─── Raw body capture for AS Tech API callback signature verification ─────────
-app.use('/api/astech/callback', express.raw({ type: '*/*' }));
-
 // ─── Player Routes ────────────────────────────────────────────────────────────
 app.use('/api/auth', authRouter);
 app.use('/api/auth', webAuthRouter);
@@ -162,10 +164,11 @@ app.use('/api/referral', referralRouter);
 app.use('/api/system', systemRouter);
 app.use('/api/leaderboard', leaderboardRouter);
 
-app.use('/api/gregmorn', gregmornRouter);
+// Public provider callbacks must run before routers that apply player JWT auth.
 app.use('/api/gregmorn', gregmornCallbackRouter);
-app.use('/api/astech', astechRouter);
+app.use('/api/gregmorn', gregmornRouter);
 app.use('/api/astech/callback', astechCallbackRouter);
+app.use('/api/astech', astechRouter);
 
 // ─── Admin Routes ─────────────────────────────────────────────────────────────
 app.use('/api/admin/auth', adminAuthRouter);
@@ -260,10 +263,6 @@ app.get('/', (_req, res) => {
 app.head('/', (_req, res) => {
   res.sendStatus(200);
 });
-app.use(notFoundHandler);
-
-// ─── Global Error Handler (must be last) ─────────────────────────────────────
-app.use(errorHandler);
 
 // ─── Internal-secret guard for ops endpoints ─────────────────────────────────
 function requireInternalSecret(req: express.Request, res: express.Response, next: express.NextFunction): void {
@@ -360,6 +359,12 @@ app.post('/force-restart-bot', requireInternalSecret, async (_req, res): Promise
   }
 });
 
+// ─── 404 Handler (must be after all routes) ───────────────────────────────────
+app.use(notFoundHandler);
+
+// ─── Global Error Handler (must be last) ─────────────────────────────────────
+app.use(errorHandler);
+
 // ─── Self-ping to prevent Render free tier from sleeping ─────────────────────
 const SELF_URL = process.env['RENDER_EXTERNAL_URL'] ?? `http://localhost:${process.env['PORT'] ?? 3000}`;
 setInterval(
@@ -413,8 +418,10 @@ httpServer.listen(PORT, HOST, () => {
   })();
   // Start auto-round scheduler after server is up
   RoundScheduler.start();
-  // Start cleanup service for expired reservations
-  CleanupService.start();
+  // Expired reservations are cleaned lazily; historical/financial retention
+  // must be an explicit, backed-up admin operation, not automatic truncation.
+  // CleanupService exposes expired-reservation cleanup for that purpose.
+  // CleanupService.start();
   // Start promotion scheduler
   PromotionScheduler.start();
   // Start coupon announcement scheduler

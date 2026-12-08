@@ -17,8 +17,8 @@ COPY apps ./apps
 # Install dependencies
 RUN pnpm install --frozen-lockfile
 
-# Generate Prisma Client
-RUN pnpm db:generate
+# Generate Prisma Client for the backend workspace
+RUN pnpm --filter @mada/backend db:generate
 
 # Build the application
 RUN pnpm build

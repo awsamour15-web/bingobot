@@ -3,6 +3,7 @@
 
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import prisma from '../lib/prisma.js';
 
 // ─── Type augmentation ────────────────────────────────────────────────────────
 
@@ -34,7 +35,7 @@ function getAdminJwtSecret(): string | undefined {
  * (falling back to JWT_SECRET), and attaches `{ adminId, role }` to
  * `req.admin`. Returns 401 on any failure.
  */
-export function jwtAdminMiddleware(req: Request, res: Response, next: NextFunction): void {
+export async function jwtAdminMiddleware(req: Request, res: Response, next: NextFunction): Promise<void> {
   // Accept token from Authorization header OR HttpOnly cookie
   let token: string | undefined;
 
@@ -57,12 +58,28 @@ export function jwtAdminMiddleware(req: Request, res: Response, next: NextFuncti
   }
 
   try {
-    const payload = jwt.verify(token, jwtSecret) as { adminId: string; role: string };
+    const payload = jwt.verify(token, jwtSecret) as { adminId: string; role?: string };
     if (!payload.adminId) {
       res.status(401).json({ error: 'UNAUTHORIZED', message: 'Invalid admin token' });
       return;
     }
-    req.admin = { adminId: payload.adminId, role: payload.role };
+
+    // Re-read current authorization state; JWT claims are only identity hints.
+    // Disabling/deleting an admin or changing role takes effect immediately.
+    const admin = await prisma.admin.findUnique({
+      where: { id: payload.adminId },
+      select: { id: true, role: true, is_active: true },
+    });
+    if (!admin) {
+      res.status(401).json({ error: 'UNAUTHORIZED', message: 'Admin account not found' });
+      return;
+    }
+    if (!admin.is_active) {
+      res.status(403).json({ error: 'FORBIDDEN', message: 'Admin account is disabled' });
+      return;
+    }
+
+    req.admin = { adminId: admin.id, role: admin.role };
     next();
   } catch {
     res.status(401).json({ error: 'UNAUTHORIZED', message: 'Invalid or expired token' });

@@ -247,8 +247,9 @@ router.get('/:id/cartelas/:num/grid', async (req: Request, res: Response): Promi
 });
 
 // ─── POST /api/rounds/:id/join-batch ─────────────────────────────────────────
-// Joins up to 3 cartelas in a single request to avoid race conditions
-// where sequential joins trigger autoStartCheck between calls.
+// Joins a batch in a single request to avoid race conditions
+// where sequential joins trigger autoStartCheck between calls. Per-player and
+// round limits are enforced by GameRoundService.
 
 router.post('/:id/join-batch', async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params as { id: string };
@@ -258,12 +259,13 @@ router.post('/:id/join-batch', async (req: Request, res: Response): Promise<void
   if (
     !Array.isArray(body?.cartelaNumbers) ||
     body.cartelaNumbers.length === 0 ||
-    body.cartelaNumbers.length > 3 ||
-    !body.cartelaNumbers.every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= TOTAL_CARTELAS)
+    body.cartelaNumbers.length > TOTAL_CARTELAS ||
+    !body.cartelaNumbers.every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= TOTAL_CARTELAS) ||
+    new Set(body.cartelaNumbers).size !== body.cartelaNumbers.length
   ) {
     res.status(400).json({
       error: 'BAD_REQUEST',
-      message: `cartelaNumbers must be an array of 1–3 integers between 1 and ${TOTAL_CARTELAS}`,
+      message: `cartelaNumbers must contain unique integers between 1 and ${TOTAL_CARTELAS}`,
     });
     return;
   }
@@ -298,6 +300,10 @@ router.post('/:id/join-batch', async (req: Request, res: Response): Promise<void
     const e = err as { code?: string; message?: string };
     if (e.code === 'MAX_CARTELA_LIMIT') {
       res.status(409).json({ error: 'MAX_CARTELA_LIMIT', message: e.message });
+      return;
+    }
+    if (e.code === 'ROUND_CAPACITY') {
+      res.status(409).json({ error: 'ROUND_CAPACITY', message: e.message });
       return;
     }
     throw err;

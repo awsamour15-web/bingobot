@@ -8,12 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const { prismaMock } = vi.hoisted(() => ({ prismaMock: { config: { findMany: vi.fn() } } }));
 vi.mock('../lib/prisma.js', () => ({ default: prismaMock }));
 
-import {
-  getConfig,
-  getConfigBool,
-  getConfigInt,
-  invalidateConfigCache,
-} from '../lib/config-cache.js';
+import { getConfig, getConfigBool, getConfigInt, invalidateConfigCache } from '../lib/config-cache.js';
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -2,6 +2,7 @@
 
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import prisma from '../lib/prisma.js';
 
 declare global {
   namespace Express {
@@ -11,7 +12,7 @@ declare global {
   }
 }
 
-export function cashierAuthMiddleware(req: Request, res: Response, next: NextFunction): void {
+export async function cashierAuthMiddleware(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers['authorization'];
 
   if (!authHeader?.startsWith('Bearer ')) {
@@ -33,7 +34,21 @@ export function cashierAuthMiddleware(req: Request, res: Response, next: NextFun
       res.status(401).json({ error: 'UNAUTHORIZED', message: 'Invalid cashier token' });
       return;
     }
-    req.cashier = { cashierId: payload.cashierId };
+
+    const cashier = await prisma.cashier.findUnique({
+      where: { id: payload.cashierId },
+      select: { id: true, is_active: true },
+    });
+    if (!cashier) {
+      res.status(401).json({ error: 'UNAUTHORIZED', message: 'Cashier not found' });
+      return;
+    }
+    if (!cashier.is_active) {
+      res.status(403).json({ error: 'FORBIDDEN', message: 'Cashier account is disabled' });
+      return;
+    }
+
+    req.cashier = { cashierId: cashier.id };
     next();
   } catch {
     res.status(401).json({ error: 'UNAUTHORIZED', message: 'Invalid or expired token' });

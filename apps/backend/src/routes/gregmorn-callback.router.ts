@@ -39,6 +39,14 @@ function failResponse(res: Response, login: string, error: string, status = 400)
 }
 
 async function getPlayerByLogin(login: string) {
+  // New sessions use stable player UUIDs. Keep a read-only fallback for
+  // legacy provider sessions created with a Telegram username.
+  const byId = await prisma.player.findUnique({
+    where: { id: login },
+    select: { id: true, username: true, is_suspended: true },
+  });
+  if (byId) return byId;
+
   return prisma.player.findFirst({
     where: { username: login },
     select: { id: true, username: true, is_suspended: true },
@@ -126,8 +134,8 @@ async function handleGetBalance(req: Request, res: Response): Promise<void> {
 
   // Verify session exists
   const session = await prisma.gregmornSession.findUnique({ where: { session_id: sessionid } });
-  if (!session) {
-    failResponse(res, login, 'session not found');
+  if (!session || session.player_id !== player.id || session.status !== 'active') {
+    failResponse(res, login, 'session not found or inactive');
     return;
   }
 
@@ -204,8 +212,8 @@ async function handleWriteBet(req: Request, res: Response): Promise<void> {
   }
 
   const session = await prisma.gregmornSession.findUnique({ where: { session_id: sessionid } });
-  if (!session) {
-    failResponse(res, login, 'session not found');
+  if (!session || session.player_id !== player.id || session.status !== 'active') {
+    failResponse(res, login, 'session not found or inactive');
     return;
   }
 
@@ -292,23 +300,13 @@ async function handleWriteBet(req: Request, res: Response): Promise<void> {
 // ─── rollback ─────────────────────────────────────────────────────────────────
 
 async function handleRollback(req: Request, res: Response): Promise<void> {
-  const {
-    login,
-    sessionid,
-    transactionId,
-    bet: rawBet,
-    info,
-    gameId,
-  } = req.body as {
+  const { login, sessionid, transactionId, info, gameId } = req.body as {
     login: string;
     sessionid: string;
     transactionId: string;
-    bet: number;
     info: string;
     gameId: string;
   };
-
-  const bet = parseFloat(String(rawBet ?? 0));
 
   if (!login || !sessionid || !transactionId) {
     failResponse(res, login ?? '', 'login, sessionid, transactionId are required');
@@ -355,10 +353,15 @@ async function handleRollback(req: Request, res: Response): Promise<void> {
   }
 
   const session = await prisma.gregmornSession.findUnique({ where: { session_id: sessionid } });
-  const currency = session?.currency ?? GREGMORN_CURRENCY;
+  if (!session || session.player_id !== player.id || session.status !== 'active') {
+    failResponse(res, login, 'session not found or inactive');
+    return;
+  }
+  const currency = session.currency;
 
-  // Refund the bet amount in ETB
-  const betEtb = await gameCurrencyToEtb(bet, currency);
+  // Reverse exactly the original recorded ETB debit, not a re-priced incoming
+  // amount or a conversion at today's FX rate.
+  const betEtb = Math.max(0, Number(original.bet.toString()));
   if (betEtb > 0) {
     await WalletService.credit(
       player.id,

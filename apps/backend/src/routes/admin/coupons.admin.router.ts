@@ -46,13 +46,22 @@ async function saveCoupons(coupons: CouponDef[]): Promise<void> {
 router.get('/', async (_req: Request, res: Response): Promise<void> => {
   const coupons = await loadCoupons();
 
-  // Attach usage count for each coupon from transactions
+  // Attach exact-marker usage counts (COUPON:ABC must not match COUPON:ABC123).
   const usageCounts = await Promise.all(
-    coupons.map((c) =>
-      prisma.transaction.count({
+    coupons.map(async (c) => {
+      const candidates = await prisma.transaction.findMany({
         where: { type: TxType.bonus, note: { contains: `COUPON:${c.code}` } },
-      }),
-    ),
+        select: { note: true },
+      });
+      const marker = `COUPON:${c.code}`;
+      return candidates.filter((tx) => {
+        if (!tx.note) return false;
+        if (tx.note === marker) return true;
+        if (!tx.note.startsWith(marker)) return false;
+        const next = tx.note.slice(marker.length, marker.length + 1);
+        return next === ' ' || next === '-' || next === '—' || next === ':';
+      }).length;
+    }),
   );
 
   res.json(coupons.map((c, i) => ({ ...c, usedCount: usageCounts[i] ?? 0 })));
@@ -79,6 +88,14 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
   }
   if (amount > 10_000) {
     res.status(400).json({ error: 'BAD_REQUEST', message: 'Coupon amount cannot exceed 10,000 ETB' });
+    return;
+  }
+  if (!Number.isFinite(amount)) {
+    res.status(400).json({ error: 'BAD_REQUEST', message: 'amount must be finite' });
+    return;
+  }
+  if (maxUses !== null && maxUses !== undefined && (!Number.isInteger(maxUses) || maxUses < 1)) {
+    res.status(400).json({ error: 'BAD_REQUEST', message: 'maxUses must be a positive integer or null' });
     return;
   }
 
@@ -118,8 +135,17 @@ router.get('/:code/redemptions', async (req: Request, res: Response): Promise<vo
     },
   });
 
+  const marker = `COUPON:${code}`;
+  const exactTransactions = transactions.filter((tx) => {
+    if (!tx.note) return false;
+    if (tx.note === marker) return true;
+    if (!tx.note.startsWith(marker)) return false;
+    const next = tx.note.slice(marker.length, marker.length + 1);
+    return next === ' ' || next === '-' || next === '—' || next === ':';
+  });
+
   res.json(
-    transactions.map((t) => ({
+    exactTransactions.map((t) => ({
       transactionId: t.id,
       playerId: t.wallet.player.id,
       playerName: t.wallet.player.username,

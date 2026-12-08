@@ -9,7 +9,7 @@
  * the real behavior described in the spec.
  */
 
-import { describe, it, vi, beforeEach, expect } from 'vitest';
+import { describe, it, vi, beforeEach, expect, type Mock } from 'vitest';
 import * as fc from 'fast-check';
 import * as idb from '../lib/idb';
 
@@ -431,9 +431,9 @@ describe('Property 12: Sound identity', () => {
         const soundOnRef = { current: true };
 
         // Create distinct mocks for every entry in audioCache (1..75)
-        const audioCache = new Map<number, { play: ReturnType<typeof vi.fn>; currentTime: number }>();
+        const audioCache = new Map<number, { play: Mock<() => Promise<void>>; currentTime: number }>();
         for (let i = 1; i <= 75; i++) {
-          audioCache.set(i, { play: vi.fn().mockResolvedValue(undefined), currentTime: 0 });
+          audioCache.set(i, { play: vi.fn<() => Promise<void>>().mockResolvedValue(undefined), currentTime: 0 });
         }
 
         playSound(n, soundOnRef, audioCache);

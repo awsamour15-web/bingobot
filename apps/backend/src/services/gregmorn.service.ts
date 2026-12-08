@@ -187,8 +187,9 @@ export async function openGame(opts: OpenGameOptions): Promise<OpenGameResult> {
 
 // ─── Currency Conversion (CurrencyFreaks) ────────────────────────────────────
 
-// Cache rate for 30 minutes
-let rateCache: { rate: number; fetchedAt: number } | null = null;
+// Cache rates per currency for 30 minutes. A USD rate can never be reused
+// for EUR (or any other session currency).
+let rateCache: { currency: string; rate: number; fetchedAt: number } | null = null;
 const RATE_TTL_MS = 30 * 60 * 1000;
 
 /**
@@ -196,38 +197,49 @@ const RATE_TTL_MS = 30 * 60 * 1000;
  * e.g. if ETB/USD = 0.0083 → 100 ETB ≈ 0.83 USD
  */
 export async function getEtbToGameCurrencyRate(gameCurrency: string = GREGMORN_CURRENCY): Promise<number> {
+  const requestedCurrency = (gameCurrency || GREGMORN_CURRENCY).trim().toUpperCase();
+  if (requestedCurrency === 'ETB') return 1;
+
   const now = Date.now();
-  if (rateCache && now - rateCache.fetchedAt < RATE_TTL_MS) {
+  if (
+    rateCache &&
+    rateCache.currency === requestedCurrency &&
+    now - rateCache.fetchedAt < RATE_TTL_MS &&
+    rateCache.rate > 0
+  ) {
     return rateCache.rate;
   }
 
   const apiKey = process.env['CURRENCYFREAKS_API_KEY'];
   if (!apiKey) {
-    console.warn('[Gregmorn] CURRENCYFREAKS_API_KEY not set — using fallback rate 1:1');
-    return 1;
+    throw new Error('CURRENCYFREAKS_API_KEY is required for currency conversion; refusing silent 1:1 fallback');
   }
 
   try {
     const res = await fetch(
-      `https://api.currencyfreaks.com/v2.0/rates/latest?apikey=${apiKey}&symbols=ETB,${gameCurrency}`,
+      `https://api.currencyfreaks.com/v2.0/rates/latest?apikey=${apiKey}&symbols=ETB,${encodeURIComponent(requestedCurrency)}`,
     );
+    if (!res.ok) throw new Error(`Currency provider returned HTTP ${res.status}`);
     const data = (await res.json()) as { rates?: Record<string, string> };
     const rates = data.rates ?? {};
 
     // CurrencyFreaks rates are relative to USD base
     const etbPerUsd = parseFloat(rates['ETB'] ?? '0');
-    const gamePerUsd = gameCurrency === 'USD' ? 1 : parseFloat(rates[gameCurrency] ?? '0');
+    const gamePerUsd = requestedCurrency === 'USD' ? 1 : parseFloat(rates[requestedCurrency] ?? '0');
 
     if (!etbPerUsd || !gamePerUsd) throw new Error('Missing rate data');
 
     // ETB → gameCurrency: divide ETB/USD by gameCurrency/USD
     const rate = gamePerUsd / etbPerUsd;
-    rateCache = { rate, fetchedAt: now };
-    console.log(`[Gregmorn] Rate 1 ETB = ${rate.toFixed(6)} ${gameCurrency}`);
+    if (!Number.isFinite(rate) || rate <= 0) throw new Error('Invalid rate data');
+    rateCache = { currency: requestedCurrency, rate, fetchedAt: now };
+    console.log(`[Gregmorn] Rate 1 ETB = ${rate.toFixed(6)} ${requestedCurrency}`);
     return rate;
   } catch (err) {
-    console.error('[Gregmorn] Rate fetch failed:', err);
-    return rateCache?.rate ?? 1; // use stale if available
+    // Do not print provider URLs; the query contains an API key.
+    console.error('[Gregmorn] Rate fetch failed:', err instanceof Error ? err.message : String(err));
+    if (rateCache?.currency === requestedCurrency && rateCache.rate > 0) return rateCache.rate;
+    throw err; // never silently convert at 1:1
   }
 }
 
@@ -244,6 +256,6 @@ export async function etbToGameCurrency(etbAmount: number, gameCurrency?: string
  */
 export async function gameCurrencyToEtb(gameAmount: number, gameCurrency?: string): Promise<number> {
   const rate = await getEtbToGameCurrencyRate(gameCurrency);
-  if (rate === 0) return gameAmount;
+  if (!Number.isFinite(rate) || rate <= 0) throw new Error('Invalid currency conversion rate');
   return parseFloat((gameAmount / rate).toFixed(2));
 }

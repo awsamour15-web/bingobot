@@ -36,41 +36,42 @@ export const RoundBonusService = {
 };
 
 async function awardRoundBonusInternal(roundId: string): Promise<void> {
-    // Feature flag (admin-controlled): stop awarding when cartela bonus is disabled
-    if (!(await getConfigBool('cartela_bonus_enabled', true))) return;
+  // Feature flag (admin-controlled): stop awarding when cartela bonus is disabled
+  if (!(await getConfigBool('cartela_bonus_enabled', true))) return;
 
-    // Guard: skip if bonus already awarded for this round
-    const existing = await prisma.roundBonusWinner.findUnique({
-      where: { round_id: roundId },
-    });
-    if (existing) return;
+  // Guard: skip if bonus already awarded for this round
+  const existing = await prisma.roundBonusWinner.findUnique({
+    where: { round_id: roundId },
+  });
+  if (existing) return;
 
-    // Fetch round stake and all non-watching entries in one query
-    const round = await prisma.gameRound.findUnique({
-      where: { id: roundId },
-      select: {
-        stake: true,
-        round_entries: {
-          where: { is_watching: false },
-          select: { player_id: true, cartela_number: true },
-        },
+  // Fetch round stake and all non-watching entries in one query
+  const round = await prisma.gameRound.findUnique({
+    where: { id: roundId },
+    select: {
+      stake: true,
+      round_entries: {
+        where: { is_watching: false },
+        select: { player_id: true, cartela_number: true },
       },
-    });
+    },
+  });
 
-    if (!round || round.round_entries.length === 0) return;
+  if (!round || round.round_entries.length === 0) return;
 
-    const stake = Math.round(Number(round.stake)); // integer birr
-    if (stake <= 0) return;
+  const stake = Math.round(Number(round.stake)); // integer birr
+  if (stake <= 0) return;
 
-    // Free cartela bonus is only awarded on stake-10 rounds with more than 10 players
-    if (stake !== 10) return;
+  // Free cartela bonus is only awarded on stake-10 rounds with more than 10 players
+  if (stake !== 10) return;
 
-    const entries = round.round_entries;
-    if (entries.length <= 10) return;
-    const winnerEntry = entries[Math.floor(Math.random() * entries.length)]!;
+  const entries = round.round_entries;
+  if (entries.length <= 10) return;
+  const winnerEntry = entries[Math.floor(Math.random() * entries.length)]!;
 
-    // Credit bonus and record winner atomically
-    await prisma.$transaction(async (tx) => {
+  // Credit bonus and record winner atomically
+  await prisma.$transaction(
+    async (tx) => {
       // Double-check no concurrent winner was inserted
       const existing = await tx.roundBonusWinner.findUnique({ where: { round_id: roundId } });
       if (existing) return;
@@ -108,23 +109,25 @@ async function awardRoundBonusInternal(roundId: string): Promise<void> {
           bonus_amount: stake,
         },
       });
-    }, { timeout: 30_000 });
+    },
+    { timeout: 30_000 },
+  );
 
-    console.log(
-      `[RoundBonus] Round ${roundId}: bonus of ${stake} ETB awarded to player ${winnerEntry.player_id} (cartela #${winnerEntry.cartela_number})`,
-    );
+  console.log(
+    `[RoundBonus] Round ${roundId}: bonus of ${stake} ETB awarded to player ${winnerEntry.player_id} (cartela #${winnerEntry.cartela_number})`,
+  );
 
-    // Broadcast bonus winner via WebSocket callback (non-blocking)
-    if (onRoundBonusCb) {
-      const player = await prisma.player.findUnique({
-        where: { id: winnerEntry.player_id },
-        select: { username: true },
-      });
-      void onRoundBonusCb(roundId, {
-        playerId: winnerEntry.player_id,
-        username: player?.username ?? 'Unknown',
-        cartelaNumber: winnerEntry.cartela_number,
-        bonusAmount: stake,
-      });
-    }
+  // Broadcast bonus winner via WebSocket callback (non-blocking)
+  if (onRoundBonusCb) {
+    const player = await prisma.player.findUnique({
+      where: { id: winnerEntry.player_id },
+      select: { username: true },
+    });
+    void onRoundBonusCb(roundId, {
+      playerId: winnerEntry.player_id,
+      username: player?.username ?? 'Unknown',
+      cartelaNumber: winnerEntry.cartela_number,
+      bonusAmount: stake,
+    });
+  }
 }

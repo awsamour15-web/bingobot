@@ -42,6 +42,7 @@ router.put('/config/:key', async (req: Request, res: Response): Promise<void> =>
     'deposit_bonus_end',
     'support_contact',
     'channel_link',
+    'required_channel',
     // cashback per game
     'cashback_bingo_enabled',
     'cashback_bingo_pct',

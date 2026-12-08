@@ -14,7 +14,9 @@ const { prismaMock, invalidateConfigCacheMock } = vi.hoisted(() => ({
 
 vi.mock('../../../lib/prisma.js', () => ({ default: prismaMock }));
 vi.mock('../../../lib/config-cache.js', () => ({ invalidateConfigCache: invalidateConfigCacheMock }));
-vi.mock('../../../middleware/admin-auth.middleware.js', () => ({ requireSuperAdmin: (_req: any, _res: any, next: any) => next() }));
+vi.mock('../../../middleware/admin-auth.middleware.js', () => ({
+  requireSuperAdmin: (_req: any, _res: any, next: any) => next(),
+}));
 
 import configAdminRouter from '../../../routes/admin/config.admin.router.js';
 

@@ -37,6 +37,11 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function clampTelegramText(value: string, maxLength: number): string {
+  if (value.length <= maxLength) return value;
+  return value.slice(0, Math.max(0, maxLength - 1)).trimEnd() + '…';
+}
+
 /** Send a single message to one destination (channel ID or user telegram_id) */
 async function sendToOne(
   promotion: {
@@ -60,20 +65,22 @@ async function sendToOne(
   const footer = await buildPromoFooter();
 
   if (promotion.content_type === 'text' && promotion.text_content) {
-    await bot.api.sendMessage(chatId, promotion.text_content + footer, { reply_markup: keyboard });
+    await bot.api.sendMessage(chatId, clampTelegramText(promotion.text_content + footer, 4096), {
+      reply_markup: keyboard,
+    });
   } else if (promotion.content_type === 'image' && promotion.media_file_id) {
     await bot.api.sendPhoto(chatId, promotion.media_file_id, {
-      caption: (caption ?? '') + footer,
+      caption: clampTelegramText((caption ?? '') + footer, 1024),
       reply_markup: keyboard,
     });
   } else if (promotion.content_type === 'video' && promotion.media_file_id) {
     await bot.api.sendVideo(chatId, promotion.media_file_id, {
-      caption: (caption ?? '') + footer,
+      caption: clampTelegramText((caption ?? '') + footer, 1024),
       reply_markup: keyboard,
     });
   } else if (promotion.content_type === 'gif' && promotion.media_file_id) {
     await bot.api.sendAnimation(chatId, promotion.media_file_id, {
-      caption: (caption ?? '') + footer,
+      caption: clampTelegramText((caption ?? '') + footer, 1024),
       reply_markup: keyboard,
     });
   }
@@ -151,12 +158,21 @@ export async function sendPromotion(
   },
   schedule: { id: string; channel_ids: string[] },
 ): Promise<{ sent: number; failed: number }> {
-  if (!bot) return { sent: 0, failed: 0 };
+  if (!bot) throw new Error('Bot not initialized');
   let sent = 0,
     failed = 0;
   const SEND_DELAY_MS = 50;
 
-  for (const channelId of schedule.channel_ids) {
+  // Admin scheduling stores __bot_broadcast__ for Bot → All Users. Expand it
+  // to individual recipients just as immediate promotions do.
+  const targets: SendTarget[] = schedule.channel_ids.map((id) =>
+    id === '__bot_broadcast__'
+      ? { id, name: id, type: 'bot_broadcast' }
+      : { id, name: id, type: 'channel', channel_id: id },
+  );
+  const chatIds = await resolveTargets(targets);
+
+  for (const channelId of chatIds) {
     try {
       await sendToOne(promotion, channelId);
       await PromotionService.logDelivery({
@@ -298,7 +314,12 @@ export async function retryFailedDeliveries(promotionId: string): Promise<{ sent
   return sendPromotionNow(promotion.id, targets);
 }
 
+let promotionTickRunning = false;
+
 async function tick(): Promise<void> {
+  if (promotionTickRunning) return;
+  if (!bot) return;
+  promotionTickRunning = true;
   try {
     const dueSchedules = await prisma.promotionSchedule.findMany({
       where: {
@@ -328,6 +349,8 @@ async function tick(): Promise<void> {
     }
   } catch (err) {
     console.error('[PromotionScheduler] tick error:', err);
+  } finally {
+    promotionTickRunning = false;
   }
 }
 

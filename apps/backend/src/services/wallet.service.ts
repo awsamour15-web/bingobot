@@ -12,30 +12,8 @@ export class InsufficientFundsError extends Error {
   }
 }
 
-const TX_HISTORY_LIMIT = 50;
-
-/** Keep only the most recent TX_HISTORY_LIMIT NON-FINANCIAL transactions for a wallet.
- *  Financial records (deposit, withdrawal, game_win, referral_commission, admin_credit, admin_debit)
- *  are never deleted — only game_entry and bonus transactions are trimmed.
- */
-async function trimTransactionHistory(
-  walletId: string,
-  tx: Omit<typeof prisma, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>,
-): Promise<void> {
-  // Only trim non-financial transaction types — never touch deposits/withdrawals/wins
-  const trimTypes = ['game_entry', 'bonus', 'cashback', 'ext_game_bet', 'ext_game_rollback'];
-
-  const oldest = await tx.transaction.findMany({
-    where: { wallet_id: walletId, type: { in: trimTypes as any } },
-    orderBy: { created_at: 'desc' },
-    skip: TX_HISTORY_LIMIT,
-    select: { id: true },
-  });
-  if (oldest.length > 0) {
-    await tx.transaction.deleteMany({
-      where: { id: { in: oldest.map((t) => t.id) } },
-    });
-  }
+function assertValidAmount(amount: number): void {
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error('Amount must be a positive finite number');
 }
 
 export const WalletService = {
@@ -47,21 +25,24 @@ export const WalletService = {
     referenceId?: string,
     note?: string,
   ): Promise<void> {
+    assertValidAmount(amount);
     await prisma.$transaction(
       async (tx) => {
         const wallet = await tx.wallet.findUniqueOrThrow({
           where: { player_id_type: { player_id: playerId, type: walletType } },
         });
 
-        const currentBalance = parseFloat(wallet.balance.toString());
-        if (currentBalance < amount) {
-          throw new InsufficientFundsError(wallet.id, currentBalance, amount);
-        }
-
-        await tx.wallet.update({
-          where: { id: wallet.id },
+        // Conditional UPDATE checks and decrements against the current DB value
+        // atomically, preventing concurrent requests from overdrawing.
+        const { count } = await tx.wallet.updateMany({
+          where: { id: wallet.id, balance: { gte: amount } },
           data: { balance: { decrement: amount } },
         });
+        if (count === 0) {
+          const current = await tx.wallet.findUnique({ where: { id: wallet.id }, select: { balance: true } });
+          const currentBalance = current ? parseFloat(current.balance.toString()) : 0;
+          throw new InsufficientFundsError(wallet.id, currentBalance, amount);
+        }
 
         await tx.transaction.create({
           data: {
@@ -72,70 +53,74 @@ export const WalletService = {
             note: note ?? null,
           },
         });
-        await trimTransactionHistory(wallet.id, tx);
       },
       { timeout: 30_000 },
     );
   },
 
   async debitDual(playerId: string, amount: number, type: TxType, referenceId?: string, note?: string): Promise<void> {
-    await prisma.$transaction(async (tx) => {
-      const wallets = await tx.wallet.findMany({
-        where: { player_id: playerId },
-      });
+    assertValidAmount(amount);
+    await prisma.$transaction(
+      async (tx) => {
+        // Lock both wallet rows in stable order. Concurrent spenders cannot
+        // observe the same balances and allocate the same funds twice.
+        const wallets = await tx.$queryRaw<Array<{ id: string; type: string; balance: { toString(): string } }>>`
+          SELECT id, type, balance
+          FROM wallets
+          WHERE player_id = ${playerId}
+          ORDER BY id
+          FOR UPDATE
+        `;
 
-      const playWallet = wallets.find((w) => w.type === 'play');
-      const mainWallet = wallets.find((w) => w.type === 'main');
+        const playWallet = wallets.find((w) => w.type === 'play');
+        const mainWallet = wallets.find((w) => w.type === 'main');
+        if (!mainWallet) throw new Error('Main wallet not found');
 
-      if (!mainWallet) {
-        throw new Error('Main wallet not found');
-      }
+        const playBalance = playWallet ? Number(playWallet.balance.toString()) : 0;
+        const mainBalance = Number(mainWallet.balance.toString());
 
-      const playBalance = playWallet ? parseFloat(playWallet.balance.toString()) : 0;
-      const mainBalance = parseFloat(mainWallet.balance.toString());
+        if (playBalance + mainBalance < amount) {
+          throw new InsufficientFundsError(mainWallet.id, playBalance + mainBalance, amount);
+        }
 
-      if (playBalance + mainBalance < amount) {
-        throw new InsufficientFundsError(mainWallet.id, playBalance + mainBalance, amount);
-      }
+        let remaining = amount;
 
-      let remaining = amount;
+        if (playWallet && playBalance > 0) {
+          const fromPlay = Math.min(playBalance, remaining);
+          await tx.wallet.update({
+            where: { id: playWallet.id },
+            data: { balance: { decrement: fromPlay } },
+          });
+          await tx.transaction.create({
+            data: {
+              wallet_id: playWallet.id,
+              type,
+              amount: fromPlay,
+              reference_id: referenceId ?? null,
+              note: note ? `${note} (play)` : null,
+            },
+          });
+          remaining -= fromPlay;
+        }
 
-      if (playWallet && playBalance > 0) {
-        const fromPlay = Math.min(playBalance, remaining);
-        await tx.wallet.update({
-          where: { id: playWallet.id },
-          data: { balance: { decrement: fromPlay } },
-        });
-        await tx.transaction.create({
-          data: {
-            wallet_id: playWallet.id,
-            type,
-            amount: fromPlay,
-            reference_id: referenceId ?? null,
-            note: note ? `${note} (play)` : null,
-          },
-        });
-        await trimTransactionHistory(playWallet.id, tx);
-        remaining -= fromPlay;
-      }
-
-      if (remaining > 0) {
-        await tx.wallet.update({
-          where: { id: mainWallet.id },
-          data: { balance: { decrement: remaining } },
-        });
-        await tx.transaction.create({
-          data: {
-            wallet_id: mainWallet.id,
-            type,
-            amount: remaining,
-            reference_id: referenceId ?? null,
-            note: note ? `${note} (main)` : null,
-          },
-        });
-        await trimTransactionHistory(mainWallet.id, tx);
-      }
-    }, { timeout: 30_000 });
+        if (remaining > 0) {
+          await tx.wallet.update({
+            where: { id: mainWallet.id },
+            data: { balance: { decrement: remaining } },
+          });
+          await tx.transaction.create({
+            data: {
+              wallet_id: mainWallet.id,
+              type,
+              amount: remaining,
+              reference_id: referenceId ?? null,
+              note: note ? `${note} (main)` : null,
+            },
+          });
+        }
+      },
+      { timeout: 30_000 },
+    );
   },
 
   async credit(
@@ -146,6 +131,7 @@ export const WalletService = {
     referenceId?: string,
     note?: string,
   ): Promise<void> {
+    assertValidAmount(amount);
     await prisma.$transaction(
       async (tx) => {
         const wallet = await tx.wallet.findUniqueOrThrow({
@@ -166,7 +152,7 @@ export const WalletService = {
             note: note ?? null,
           },
         });
-        await trimTransactionHistory(wallet.id, tx);
+        // The transaction ledger is append-only; never trim historical records.
       },
       { timeout: 30_000 },
     );
